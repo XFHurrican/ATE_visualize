@@ -26,15 +26,12 @@ function App(){
    if(n!=='VCC'&&n!=='GND')pick(n)
  }
  function focus(i:number){if(i===8){setManual('VCC');show(true)}choose(i);api.current?.frame(i)}
- useEffect(()=>{api.current=setup(ref.current!,focus)},[])
+ useEffect(()=>{api.current=setup(ref.current!,focus,percent=>{set(percent);if(percent===100)toggle(false)})},[])
  useEffect(()=>api.current?.channel(site,active,pe,kit),[site,active,pe,kit])
- useEffect(()=>api.current?.explode(f/100),[f])
+
  useEffect(()=>api.current?.trace(trace,board?'idle':phase,power,vector),[trace,phase,board,power,vector])
- useEffect(()=>{if(!play)return
- const from=f===100?0:f,start=performance.now()
- let id=0
- function tick(t:number){const n=Math.min(100,Math.round(from+(t-start)/55));set(n);if(n===100)toggle(false);else id=requestAnimationFrame(tick)}
- id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id)},[play])
+ function playPause(){api.current?.play(!play);toggle(!play)}
+ function scrub(percent:number){toggle(false);api.current?.scrub(percent)}
  return <><header><b>ATE</b><div className="brand-title">通道透视</div><label className="kit"><span>测试套件</span><select aria-label="测试套件" value={config.chip} onChange={e=>change({...config,chip:e.target.value as Device})}>
  {(Object.keys(devices) as Device[]).map(chip=><option key={chip} value={chip}>{chip} · {devices[chip].name} · {devices[chip].pkg}</option>)}
  </select></label><button className={power?'on':''} onClick={()=>{setPower(!power);diagram(false);open(false);signal('idle');show(true);focus(-1);setManual('VCC');if(!power)pick('Y')}}>{power?'关闭调试':'DPS 调试'}</button><button onClick={()=>{setPower(false);signal('idle');diagram(!board);show(true)}}>LB 电路</button><button className={trace?'on':''} onClick={()=>show(!trace)}>◉ 通道追踪</button><button onClick={()=>{setPower(false);diagram(false);open(!test);signal('idle');if(!test)show(true)}}>{test?'关闭测试':'芯片测试'}</button></header>
@@ -51,5 +48,5 @@ function App(){
  {power&&<PowerBench site={site} choose={chooseSite} chip={config.chip} change={chip=>change({...config,chip})} signal={signal} focus={focus} setVector={setVector}/>}
  {board&&<Board chip={config.chip} site={site} net={manual} select={(id,n)=>{chooseSite(id);selectManual(n)}} close={()=>diagram(false)}/>}
  {test&&<Bench key={config.chip} site={site} chooseSite={chooseSite} route={route} config={config} change={change} signal={signal}/>} <footer className={test||board||power?"testing":""}><nav>{names.map((name,i)=><button key={i} className={i===sel?'on':''} onClick={()=>focus(i)}>{name}</button>)}</nav>
- <div><button className="play" onClick={()=>toggle(!play)}>{play?'Ⅱ 暂停':'▶ 播放'}</button><button onClick={()=>{toggle(false);set(0);focus(-1)}}>复位</button>装配<input aria-label="爆炸进度" type="range" value={f} onChange={e=>{toggle(false);set(+e.target.value)}}/>爆炸 <b>{f}%</b></div><div className="notice" role="note"><div><b>免责声明</b>　本模型参照爱德万（Advantest）公开的测试机图片制作。页面中的 Python 示例仅用于说明测试流程，并非实际 ATE 测试代码。</div></div></footer></>}
+ <div><button className="play" onClick={playPause}>{play?'Ⅱ 暂停':'▶ 播放'}</button><button onClick={()=>{scrub(0);focus(-1)}}>复位</button>装配<input aria-label="爆炸进度" type="range" value={f} onPointerDown={()=>{api.current?.play(false);toggle(false)}} onChange={e=>scrub(+e.target.value)}/>爆炸 <b>{f}%</b></div><div className="notice" role="note"><div><b>免责声明</b>　本模型参照爱德万（Advantest）公开的测试机图片制作。页面中的 Python 示例仅用于说明测试流程，并非实际 ATE 测试代码。</div></div></footer></>}
 createRoot(document.getElementById('root')!).render(<App/>)

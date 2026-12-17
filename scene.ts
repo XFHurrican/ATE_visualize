@@ -2,7 +2,32 @@ import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {model,v,wire,powerWire,fixtures,type Kit,port,pins,type Net} from './model'
-export function setup(el:HTMLElement,select:(i:number)=>void){
+// Invert cubic ease-out to resume from the current separation, including a scrub.
+const durationMs=1100
+export function separation(from:number,elapsedMs:number){
+ const remaining=Math.cbrt(1-from)-Math.max(0,elapsedMs)/durationMs
+ return remaining<=0?1:1-remaining**3
+}
+
+// Keep the tube topology and GPU buffers while the control points move.
+function bend(tube:T.TubeGeometry,path:T.Curve<T.Vector3>){
+ const {tubularSegments:n,radialSegments:sides,radius}=tube.parameters
+ const {position,normal}=tube.attributes
+ const {normals,binormals}=path.computeFrenetFrames(n,false)
+ const p=new T.Vector3(),dir=new T.Vector3()
+ for(let i=0;i<=n;i++){
+   path.getPointAt(i/n,p)
+   for(let j=0;j<=sides;j++){
+     const angle=2*Math.PI*j/sides,k=i*(sides+1)+j
+     dir.copy(normals[i]).multiplyScalar(-Math.cos(angle)).addScaledVector(binormals[i],Math.sin(angle))
+     normal.setXYZ(k,dir.x,dir.y,dir.z)
+     position.setXYZ(k,p.x+radius*dir.x,p.y+radius*dir.y,p.z+radius*dir.z)
+   }
+ }
+ normal.needsUpdate=position.needsUpdate=true
+ tube.boundingSphere=tube.boundingBox=null
+}
+export function setup(el:HTMLElement,select:(i:number)=>void,progress:(percent:number)=>void){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,150)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
  renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -30,17 +55,26 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  const halo=new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,opacity:.21,blending:T.AdditiveBlending})
  const dash=new T.LineDashedMaterial({color,dashSize:.062,gapSize:.048,depthTest:false,transparent:true})
  const dots=Array.from({length:6},()=>{const m=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,blending:T.AdditiveBlending,color}));m.scale.setScalar(.29);m.renderOrder=5;scene.add(m);return m})
- return {circuit,core,halo,dash,dots,route:new T.CurvePath<T.Vector3>()}
+ return {circuit,core,halo,dash,dots,route:new T.CurvePath<T.Vector3>(),tubes:[] as T.Mesh<T.TubeGeometry>[],lines:[] as T.Line[]}
  }
  const signal=makeTrace(0x28f5ff),supply=makeTrace(0xff962e)
  let f=0,focus=-1
+ let playback:{from:number,start:number|null}|null=null
+ function play(enabled:boolean){
+   playback=enabled?{from:f===1?0:f,start:null}:null
+ }
+ function scrub(percent:number){
+   playback=null
+   explode(percent/100)
+   progress(percent)
+ }
  function explode(value:number){
  f=value
  groups[2].position.z=2*f
  groups[8].position.z=2.36*f
- power.forEach((m,i)=>{m.geometry.dispose();m.geometry=new T.TubeGeometry(powerWire(f,i),60,.033,9,false)})
+ power.forEach((m,i)=>bend(m.geometry,powerWire(f,i)))
  groups[5].position.y=f*1.18;groups[6].position.y=f*2.25;groups[7].position.y=f*3.31
- cables.forEach((m,i)=>{m.geometry.dispose();m.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(wire(f,i)),48,.039,10,false)})
+ cables.forEach((m,i)=>bend(m.geometry,new T.CatmullRomCurve3(wire(f,i))))
  draw(signal,pe);draw(supply,dps)
  el.dataset.gaps=net===pe?el.dataset.peGaps:el.dataset.dpsGaps
  el.dataset.net=(site+1)+'-'+net
@@ -49,16 +83,33 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  }
  function draw(layer:ReturnType<typeof makeTrace>,net:Net){
  const {circuit,core,halo,dash}=layer
- for(const m of circuit.children)(m as T.Mesh).geometry.dispose()
- circuit.clear();const route=layer.route=new T.CurvePath<T.Vector3>()
+ let tubeIndex=0,lineIndex=0
+ const route=layer.route=new T.CurvePath<T.Vector3>()
  const gaps:number[]=[]
  function segment(path:T.Curve<T.Vector3>,gap=false){
  if(gap){
  const delta=path.getPoint(1).sub(path.getPoint(0));gaps.push(delta.x,delta.y,delta.z)
- if(!delta.length())return
- const line=new T.Line(new T.BufferGeometry().setFromPoints(path.getPoints(1)),dash);line.computeLineDistances();circuit.add(line)
+ let line=layer.lines[lineIndex++]
+ if(!line){
+   line=new T.Line(new T.BufferGeometry(),dash)
+   layer.lines.push(line);circuit.add(line)
+ }
+ line.visible=delta.lengthSq()>0
+ if(!line.visible)return
+ line.geometry.setFromPoints(path.getPoints(1))
+ line.geometry.boundingSphere=null
+ const distances=line.geometry.getAttribute('lineDistance')
+ if(distances){distances.setX(1,delta.length());distances.needsUpdate=true}
+ else line.computeLineDistances()
  }else for(const a of [core,halo]){
- const m=new T.Mesh(new T.TubeGeometry(path,path instanceof T.LineCurve3?1:48,a===core?.018:.058,7,false),a);circuit.add(m)}
+   // All networks start with two board segments and a flexible cable.
+   const m=layer.tubes[tubeIndex++]
+   if(m){m.visible=true;bend(m.geometry,path)}
+   else{
+     const tube=new T.Mesh(new T.TubeGeometry(path,path instanceof T.LineCurve3?1:48,a===core?.018:.058,7,false),a)
+     layer.tubes.push(tube);circuit.add(tube)
+   }
+ }
  route.add(path)}
  const run=(...pts:T.Vector3[])=>pts.slice(1).forEach((p,i)=>segment(new T.LineCurve3(pts[i],p)))
  const gap=(a:T.Vector3,b:T.Vector3)=>segment(new T.LineCurve3(a,b),true)
@@ -81,6 +132,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  const land=local(5,v(px,3.84,pz)),pad=local(5,v(x,4.04,z)),base=local(6,v(x,4.04,z)),tip=local(6,v(x,4.28,z)),ball=local(7,v(x,4.28,z))
  gap(pin,land);run(land,...points.map(([a,b])=>local(5,v(a,4.028,b))),pad)
  gap(pad,base);run(base,tip);gap(tip,ball);run(ball,local(7,v(x,kit==="YZP"?4.38:4.304,z)))
+ for(;tubeIndex<layer.tubes.length;tubeIndex++)layer.tubes[tubeIndex].visible=false
  el.dataset[layer===signal?'peGaps':'dpsGaps']=JSON.stringify(gaps)
 
  }
@@ -126,6 +178,14 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
    })
  }
  explode(.82);renderer.setAnimationLoop(t=>{
+ if(playback){
+   playback.start??=t
+   const next=separation(playback.from,t-playback.start)
+   explode(next)
+   const percent=Math.floor(next*100)
+   if(next===1)playback=null
+   progress(percent)
+ }
  controls.update()
  animateTrace(signal,t);animateTrace(supply,t)
  const used:number[]=[]
@@ -137,7 +197,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  if(!m.hidden)used.push(y)
  m.style.left=(p.x+1)*w/2+'px';m.style.top=(1-p.y)*h/2+'px'})
  renderer.render(scene,cam)})
- return {frame,explode,channel(i:number,key:Net,signalNet:Net,next:Kit){
+ return {frame,play,scrub,channel(i:number,key:Net,signalNet:Net,next:Kit){
  if(kit!==next){kit=next;sites=fixtures[kit].sites;mount(kit)}
  site=i;net=key;pe=signalNet;dps=key==='GND'?'GND':'VCC';const s=sites[i];targets[7].set(s.x,4.4,s.z);targets[6].set(s.x,4.18,s.z);targets[4].set(s.nets[key][0][0],3.84,s.nets[key][0][1]);explode(f)},trace(on:boolean,state:string,inDebug:boolean,inVector:boolean){
    phase=state;debug=inDebug;vector=inVector

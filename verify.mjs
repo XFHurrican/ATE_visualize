@@ -116,5 +116,40 @@ await snap('pattern')
 await p.setViewportSize({width:390,height:844});await snap('bench-mobile')
 await click('关闭测试');await click('DPS 调试');await nextLine(2);await snap('dps-mobile');await click('关闭调试')
 await p.locator('input').press('End');await wait()
+// Read the actual moving gap instead of the rounded slider label.
+await click('复位')
+const motion=await p.evaluate(async()=>{
+ const el=document.querySelector('main')
+ const position=()=>JSON.parse(el.dataset.peGaps)[1]/1.18
+ const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+ const button=document.querySelector('footer .play')
+ const samples=[]
+ button.click()
+ while(true){
+   const t=await tick()
+   samples.push([t,position()])
+   if(position()>=1-1e-12||t-samples[0][0]>6000)break
+ }
+ return samples
+})
+const duration=motion.at(-1)[0]-motion[0][0]
+console.log('motion ms',duration,'frames',motion.length)
+assert(Math.abs(motion.at(-1)[1]-1)<1e-12)
+assert(duration>=1050&&duration<1400)
+for(let i=1;i<motion.length;i++){
+ const [t,value]=motion[i]
+ assert(value>=motion[i-1][1]&&value<=1)
+ assert(Math.abs(value-(1-Math.max(0,1-(t-motion[0][0])/1100)**3))<.0001)
+}
+await click('▶ 播放')
+await p.waitForFunction(()=>+document.querySelector('footer input').value<90)
+await click('Ⅱ 暂停')
+const frozen=await p.locator('main').getAttribute('data-gaps')
+await wait()
+assert.equal(await p.locator('main').getAttribute('data-gaps'),frozen)
+await click('▶ 播放')
+await wait()
+assert(JSON.parse(await p.locator('main').getAttribute('data-gaps'))[1]>=JSON.parse(frozen)[1])
+await click('复位')
 assert.equal(errors.length,0);console.log('PASS')
 }finally{await browser.close()}
