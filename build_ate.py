@@ -80,19 +80,30 @@ for i in range(3):
     cyl([pcb,gold,red][i],-7.8,5.4+i*.17,-1,.12,.155)
     cyl(steel,-7.8,5.31+i*.17,-1,.124,.017)
 cyl(edge,-7.8,5.2,-1,.056,.36)
-for x,r,w,m in [(-7.07,1.1,.46,slate),(-6.77,.93,.15,steel),(-6.65,.82,.12,bk),(-6.48,.68,.28,edge),(-6.3,.52,.17,steel)]:
-    cyl(m,x,1.74,-.23,r,w,0,48)
+# Center the cabinet, pivot and arm on the head side panel.
+axis_y,axis_z=1.82,0
+mesh.transform(Matrix.Translation(pt(0,0,axis_z+1)))
+for x,r,w,m in [(-7.0125,1.1,.345,slate),(-6.765,.93,.15,steel),(-6.63,.82,.12,bk),(-6.43,.68,.28,edge),(-6.205,.52,.17,steel)]:
+    cyl(m,x,axis_y,axis_z,r,w,0,48)
 for i in range(16):
     a=i*math.pi/8
-    cyl(edge,-6.67,1.74+.87*math.sin(a),-.23+.87*math.cos(a),.045,.08,0,8)
-for x,m,w,h in [(-5.99,al,.76,.91),(-5.21,steel,1.05,.74),(-4.36,al,.94,.99)]:
-    box(m,x,1.74,-.23,w,h,1.02,.09)
-    for y in [1.5,1.98]:cyl(slate,x,y,.285,.052,.026,2,6)
+    cyl(edge,-6.67,axis_y+.87*math.sin(a),axis_z+.87*math.cos(a),.045,.08,0,8)
+head_face=-(3.83+.36/2)
+plate=.14
+for start,end,m,h in [(-6.12,-5.61,al,.91),(-5.61,-4.83,steel,.74),(-4.83,head_face-plate,al,.99)]:
+    x=(start+end)/2
+    box(m,x,axis_y,axis_z,end-start,h,1.02,.055)
+    for offset in [-.24,.24]:cyl(slate,x,axis_y+offset,axis_z+.515,.052,.026,2,6)
 for j in range(5):
-    pts=[(-6.95,.9,j*.089),(-6.86,.59,j*.089),(-6.54,.42,j*.089),(-5.7,.42,j*.089),(-4,.93,j*.089)]
+    z=axis_z+(j-2)*.105
+    pts=[(-6.95,.9,z),(-6.86,.59,z),(-6.54,.42,z),(-5.7,.42,z),(head_face+.01,.93,z)]
     for a,b in zip(pts,pts[1:]):link(bk,a,b,.049)
 finish('Tower')
 begin()
+box(steel,head_face-plate/2,axis_y,axis_z,plate,1.44,1.48,.05)
+for dy in [-.59,.59]:
+    for dz in [-.61,.61]:
+        cyl(edge,head_face-plate-.025,axis_y+dy,axis_z+dz,.068,.05,0,6)
 box(al,0,.12,0,8,.33,6,.138)
 box(slate,0,1.78,-2.83,7.94,3.23,.3,.08)
 box(al,0,3.44,0,8.03,.32,6.03,.11)

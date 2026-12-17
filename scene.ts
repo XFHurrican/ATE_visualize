@@ -21,7 +21,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  const ctx=canvas.getContext('2d')!,grad=ctx.createRadialGradient(64,64,0,64,64,64)
  grad.addColorStop(0,'white');grad.addColorStop(.2,'#ffffff88');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128)
  const texture=new T.CanvasTexture(canvas)
- for(const [x,w] of [[0,13],[-7,5]]){
+ for(const [x,w] of [[0,13],[-8.46,5]]){
  const shadow=new T.Mesh(new T.PlaneGeometry(w,w*.73),new T.MeshBasicMaterial({map:texture,color:0,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(x,-1.27,0);scene.add(shadow)}
  const circuit=new T.Group();scene.add(circuit)
  const cyan=new T.MeshBasicMaterial({color:0x34fbff,depthTest:false,depthWrite:false,transparent:true})
@@ -63,7 +63,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  el.dataset.gaps=JSON.stringify(gaps);el.dataset.net=(site+1)+'-'+net
  if(focus>=0)frame(focus,false)
  }
- const targets=[v(-8.45,2,-1),v(0,1.8,0),v(1.3,1.75,.5),v(2,2,1.6),v(0,3.84,0),v(0,4,0),v(0,4.18,0),v(0,4.4,0)]
+ const targets=[v(-8.46,2,0),v(0,1.8,0),v(1.3,1.75,.5),v(2,2,1.6),v(0,3.84,0),v(0,4,0),v(0,4.18,0),v(0,4.4,0)]
  const widths=[10,12,7,6,4,8,3.8,3]
  let w=1,h=1
  function frame(i=-1,reset=true){
@@ -73,7 +73,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  const {x,z}=sites[site]
  if(i>=6)targets[i].set(x,i===6?4.18:4.4,z)
  if(i===4){const [a,b]=sites[site].nets[net][0];targets[i].set(a,3.84,b)}
- const target=i<0?v(-1.96,2.98,0):targets[i].clone().add(groups[i].position)
+ const target=i<0?v(-2.2,2.98,0):targets[i].clone().add(groups[i].position)
  controls.target.copy(target);cam.position.copy(target).addScaledVector(dir.normalize(),32)
  if(reset)cam.zoom=i<0?1:Math.min(16,10*w/h)/widths[i]
  cam.updateProjectionMatrix();controls.update()}
@@ -113,6 +113,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
    dots.forEach(dot=>dot.material.color.setHex(color))
  }}
 }
+
 
 
 
