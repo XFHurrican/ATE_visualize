@@ -1,0 +1,244 @@
+"""Run with blender -b --factory-startup --python-exit-code 1 -P build_ate.py"""
+import bpy,bmesh,json,math
+from mathutils import Matrix,Vector
+from pathlib import Path
+root=Path(__file__).resolve().parent
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version=0
+bpy.context.preferences.filepaths.file_preview_type="NONE"
+materials=[]
+def metal(name,hexcode,metallic=.68,rough=.34):
+    m=bpy.data.materials.new(name)
+    m.diffuse_color=tuple((c/255)**2.2 for c in bytes.fromhex(hexcode))+(1,)
+    m.metallic=metallic
+    m.roughness=rough
+    m.use_nodes=True
+    shader=m.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Base Color'].default_value=m.diffuse_color
+    shader.inputs['Metallic'].default_value=metallic
+    shader.inputs['Roughness'].default_value=rough
+    materials.append(m)
+    return len(materials)-1
+al=metal('Satin aluminium','bcc2cd')
+steel=metal('Machined steel','778296')
+edge=metal('Polished edge','e0e6f0',.83,.24)
+blue=metal('Enamel','204989',.36)
+bk=metal('PBT','161b26',.12)
+slate=metal('Titanium','364152')
+pcb=metal('Soldermask','075541',.2)
+gold=metal('ENIG','ffc35b',.7)
+cu=metal('Masked copper','54a383',.42)
+cream=metal('Ceramic','c89e72',.1)
+white=metal('Silkscreen','d4e8df',0)
+red=metal('Red','e24548',.16)
+def pt(x,y,z):return Vector((x,-z,y))
+def begin():
+    global mesh
+    mesh=bmesh.new()
+def finish(name):
+    data=bpy.data.meshes.new(name)
+    mesh.to_mesh(data);mesh.free()
+    for m in materials:data.materials.append(m)
+    obj=bpy.data.objects.new(name,data)
+    bpy.context.collection.objects.link(obj)
+    return obj
+def paint(verts,m):
+    for v in verts:
+        for face in v.link_faces:face.material_index=m
+def box(m,x,y,z,w,h,d,r=0):
+    verts=bmesh.ops.create_cube(mesh,size=1,matrix=Matrix.Translation(pt(x,y,z))@Matrix.Diagonal((w,d,h,1)))['verts']
+    paint(verts,m)
+    if r:
+        edges=list({e for v in verts for e in v.link_edges})
+        bmesh.ops.bevel(mesh,geom=edges,offset=min(r,min(w,h,d)*.48),segments=3,affect='EDGES',material=m)
+def link(m,a,b,r,n=12):
+    a,b=pt(*a),pt(*b)
+    mat=Matrix.Translation((a+b)/2)@(b-a).to_track_quat('Z','Y').to_matrix().to_4x4()
+    paint(bmesh.ops.create_cone(mesh,cap_ends=True,segments=n,radius1=r,radius2=r,depth=(b-a).length,matrix=mat)['verts'],m)
+def cyl(m,x,y,z,r,h,axis=1,n=16):
+    a=[x,y,z];b=a.copy();a[axis]-=h/2;b[axis]+=h/2
+    link(m,a,b,r,n)
+def screw(x,y,z,r=.056):
+    cyl(edge,x,y,z,r,.028)
+    cyl(slate,x,y+.016,z,r*.49,.009,1,6)
+def ball(x,y,z):
+    paint(bmesh.ops.create_uvsphere(mesh,u_segments=16,v_segments=10,radius=.046,matrix=Matrix.Translation(pt(x,y,z)))['verts'],edge)
+begin()
+# Tower, spindle, telescopic manipulator and service bundle
+box(steel,-8.46,2,-1,2.52,6.23,2.68,.14)
+box(al,-8.46,2,-1,2.55,6.04,2.72,.09)
+box(blue,-9.42,2,.38,.38,5.99,.12,.036)
+for x in [-8.77,-7.8]:
+    box(steel,x,2,.38,.965,5.89,.08)
+    box(al,x,2,.42,.945,5.86,.06,.025)
+    box(bk,x-.32,2,.49,.11,.61,.1,.042)
+    for z in [-2,0]:
+        cyl(slate,x,-1.17,z,.18,.17);cyl(edge,x,-1.24,z,.21,.06)
+    for i in range(12):box(slate,x,-.64+i*.035,.456,.6,.014,.014)
+for i in range(32):box(bk,-7.18,3+i*.045,-1,.02,.025,1.62)
+for i in range(3):
+    cyl([pcb,gold,red][i],-7.8,5.4+i*.17,-1,.12,.155)
+    cyl(steel,-7.8,5.31+i*.17,-1,.124,.017)
+cyl(edge,-7.8,5.2,-1,.056,.36)
+for x,r,w,m in [(-7.07,1.1,.46,slate),(-6.77,.93,.15,steel),(-6.65,.82,.12,bk),(-6.48,.68,.28,edge),(-6.3,.52,.17,steel)]:
+    cyl(m,x,1.74,-.23,r,w,0,48)
+for i in range(16):
+    a=i*math.pi/8
+    cyl(edge,-6.67,1.74+.87*math.sin(a),-.23+.87*math.cos(a),.045,.08,0,8)
+for x,m,w,h in [(-5.99,al,.76,.91),(-5.21,steel,1.05,.74),(-4.36,al,.94,.99)]:
+    box(m,x,1.74,-.23,w,h,1.02,.09)
+    for y in [1.5,1.98]:cyl(slate,x,y,.285,.052,.026,2,6)
+for j in range(5):
+    pts=[(-6.95,.9,j*.089),(-6.86,.59,j*.089),(-6.54,.42,j*.089),(-5.7,.42,j*.089),(-4,.93,j*.089)]
+    for a,b in zip(pts,pts[1:]):link(bk,a,b,.049)
+finish('Tower')
+begin()
+box(al,0,.12,0,8,.33,6,.138)
+box(slate,0,1.78,-2.83,7.94,3.23,.3,.08)
+box(al,0,3.44,0,8.03,.32,6.03,.11)
+box(steel,0,3.606,0,7.72,.03,5.78,.014)
+for side in [-1,1]:
+    box(al,side*3.83,1.82,0,.36,3.43,5.98,.12)
+    box(blue,side*3.84,1.82,2.45,.38,2.96,1,.08)
+    box(bk,side*4.075,1.79,1.55,.13,1,.19,.06)
+    for y in [1.33,2.25]:box(slate,side*4.039,y,1.55,.15,.12,.21,.025)
+    for z in [-2.6,-1,.9,2.7]:
+        for y in [.47,3.12]:cyl(steel,side*4.02,y,z,.052,.045,0,6)
+    for j in range(26):box(slate,side*4.012,1+j*.064,-1.9,.014,.032,1.4)
+    for i in range(13):screw((i-6)*.57,3.63,side*2.79)
+    for z in [-2.28,2.28]:
+        cyl(slate,side*3.43,3.67,z,.178,.118)
+        cyl(edge,side*3.43,3.79,z,.104,.28)
+    box(slate,side*3.16,3.715,0,.19,.18,4.38,.04)
+for i in range(10):
+    x=-3.39+i*.448
+    box(pcb,x,1.75,-.15,.075,2.46,4.97)
+    box(steel,x,1.77,2.4,.435,2.84,.32,.038)
+    box(al,x,1.77,2.571,.412,2.76,.05)
+    box(bk,x,1.8,2.73,.104,.99,.16,.04)
+    for y in [.49,3.04]:cyl(slate,x,y,2.61,.052,.06,2,6)
+    for y in [1.35,2.25]:box(slate,x,y,2.66,.14,.12,.18,.023)
+    for y in [.69,2.58]:
+        for j in range(-2,3):box(bk,x+j*.064,y,2.6,.037,.26,.016)
+    for j in range(3):cyl([gold,pcb,slate][j],x+(j-1)*.089,1.02,2.61,.023,.025,2,8)
+for j in range(14):
+    for y in [.31,3.25]:box(steel,1.03+j*.19,y,0,.06,.07,5.45)
+finish('Head')
+begin()
+box(pcb,1.31,1.75,.1,.1,2.48,5.1,.025)
+box(al,1.29,1.75,2.72,.34,2.78,.15,.034)
+for y in [.47,3.03]:
+    box(edge,1.3,y,0,.24,.106,5.34,.027)
+    cyl(slate,1.3,y,2.81,.055,.06,2,6)
+for i in range(10):
+    for j in range(6):
+        z=2.31-i*.49;y=.78+j*.39
+        if (j in [2,3] and i in [1,2,3]) or (i in [4,5] and j in [1,2,3,4]):continue
+        box(slate if (i+j)%5==0 else bk,1.4,y,z,.08,.215,.29,.012)
+        for k in range(6):
+            for s in [-1,1]:box(gold,1.38,y+s*.123,z-.116+k*.045,.04,.037,.016)
+            box(cu,1.364,y-.18+k*.006,z,.009,.003,.48)
+        for k in range(3):box(cream,1.38,y-.09+k*.08,z+.206,.036,.042,.033)
+for i in range(12):
+    y=1.06+i*.116
+    cyl(gold,1.49,y,.36,.055,.22,0)
+    cyl(edge,1.59,y,.36,.046,.046,0)
+    box(cu,1.366,y,1.25,.013,.017,1.77)
+finish('PE')
+
+# (local X, outward Z) routes from dedicated pogo contacts to socket lands.
+paths={
+ 'A':[(-1.07,1.32),(-1.07,.02),(-.68,-.37),(-.34,-.37),(-.19,-.22)],
+ 'B':[(-.67,1.32),(-.67,.29),(-.38,0),(-.19,0)],
+ 'GND':[(-.19,1.32),(-.19,.22)],
+ 'Y':[(.19,1.32),(.19,.22)],
+ 'VCC':[(1.10,1.32),(1.10,.30),(.58,-.22),(.19,-.22)]}
+sites=[]
+for i,(x,z,s) in enumerate([(1.49,1.08,1),(-1.49,1.08,1),(-1.49,-1.08,-1),(1.49,-1.08,-1)]):
+    nets={k:[[round(x+s*a,4),round(z+s*b,4)] for a,b in route] for k,route in paths.items()}
+    sites.append(dict(x=x,z=z,s=s,nets=nets))
+(root/'sites.json').write_text(json.dumps(sites,indent=2))
+begin()
+for site in sites:
+    x,z,s=site['x'],site['z'],site['s']
+    box(slate,x,3.691,z+s*1.32,2.81,.135,.42,.047)
+    box(bk,x,3.761,z+s*1.32,2.57,.032,.31,.014)
+    for a in [-1,1]:screw(x+a*1.34,3.765,z+s*1.32)
+    for route in site['nets'].values():
+        a,b=route[0]
+        cyl(gold,a,3.574,b,.041,.532)
+        cyl(edge,a,3.37,b,.059,.14)
+        cyl(gold,a,3.78,b,.064,.046)
+        for j in [-1,1]:cyl(gold,a+j*.141,3.808,b,.026,.064,1,10)
+finish('Pogo')
+begin()
+box(pcb,0,3.94,0,6.12,.16,5.29,.069)
+for s in [-1,1]:
+    box(gold,0,3.924,s*2.644,5.93,.008,.004)
+    for x in [-2.9,0,2.9]:
+        for z in [.12,1.91]:
+            cyl(steel,x,4.03,z*s,.092,.036)
+            screw(x,4.062,z*s,.065)
+for i,site in enumerate(sites):
+    x,z,s=site['x'],site['z'],site['s']
+    for name,route in site['nets'].items():
+        a,b=route[0]
+        for j in [-1,0,1]:
+            cyl(gold,a+j*.141,3.85,b,.048 if j else .075,.02)
+            if j:
+                cyl(cu,a+j*.141,3.94,b,.018,.18,1,8)
+                cyl(gold,a+j*.141,4.024,b,.027,.01,1,8)
+        cyl(gold,a,3.938,b,.033,.188)
+        cyl(slate,a,4.033,b,.014,.006)
+        for (u,v),(w,t) in zip(route,route[1:]):
+            if name in ['A','B','Y'] and (u,v)==tuple(route[0]):
+                link(cu,(u,4.019,v),(u,4.019,z+s*.998),.011,8)
+                v=z+s*.842
+            link(cu,(u,4.019,v),(w,4.019,t),.018 if name in ['GND','VCC'] else .011,8)
+        u,v=route[-1]
+        cyl(gold,u,4.03,v,.078,.02)
+        if name in ['A','B','Y']:
+            for j in [-1,1]:box(edge,a,4.052,z+s*(.92+j*.078),.104,.06,.05)
+            box(bk,a,4.057,z+s*.92,.1,.061,.12)
+            box(white,a,4.089,z+s*.92,.049,.002,.016)
+    # Local bypass pair. Return lands have ground stitching vias.
+    for j in range(2):
+        cx=x+s*(.73+j*.214)
+        cz=z-s*.22
+        for k in [-1,1]:box(edge,cx,4.06,cz+s*k*.12,.13,.075,.071)
+        box(cream,cx,4.059,cz,.124,.077,.18,.013)
+        link(cu,(cx,4.021,cz+.12*s),(x+s*.7,4.021,z-s*.10),.023)
+        cyl(gold,cx,4.023,cz-.198*s,.032,.014)
+        link(cu,(cx,4.021,cz-.12*s),(cx,4.021,cz-.198*s),.021)
+    for j in range(12):
+        for side in [-1,1]:
+            a=x+s*(j*.188-1.078);b=z+s*(.67 if side==1 else -.66)
+            if side==1 and min(abs(j*.188-1.078-u) for u in [-1.07,-.67,-.19,.19,1.10])<.078:continue
+            cyl(gold,a,4.024,b,.024,.01,1,8);cyl(bk,a,4.03,b,.012,.006,1,8)
+    for j in range(i+1):box(white,x-.07*j,4.025,z-.81*s,.032,.009,.13)
+finish('LoadBoard')
+begin()
+for site in sites:
+    x,z=site['x'],site['z']
+    box(slate,x,4.117,z,1.09,.138,1.09,.058)
+    for j in [-1,1]:
+        box(bk,x+j*.485,4.24,z,.125,.216,1.08,.031)
+        box(bk,x,4.24,z+j*.485,.87,.216,.124,.029)
+        for k in [-1,1]:screw(x+j*.479,4.35,z+k*.477,.049)
+    for route in site['nets'].values():
+        a,b=route[-1]
+        cyl(gold,a,4.16,b,.039,.24)
+        cyl(steel,a,4.2,b,.071,.042)
+        cyl(gold,a,4.251,b,.053,.052)
+finish('Socket')
+begin()
+for site in sites:
+    x,z,s=site['x'],site['z'],site['s']
+    for route in site['nets'].values():ball(route[-1][0],4.326,route[-1][1])
+    box(pcb,x,4.39,z,.66,.036,.778,.013)
+    box(bk,x,4.482,z,.654,.148,.77,.04)
+    cyl(edge,x-.236*s,4.557,z-.267*s,.035,.006)
+    for j in range(5):box(steel,x+.052*j-.104,4.557,z,.018,.003,.18 if j%2 else .123)
+finish('DUT')
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'ATE.blend'),compress=True)
+bpy.ops.export_scene.gltf(filepath=str(root/'ate.glb'),export_format='GLB',export_yup=True,export_texcoords=False)
