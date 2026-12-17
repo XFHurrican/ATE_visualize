@@ -11,6 +11,20 @@ const snap=async name=>{await wait();await p.screenshot({path:name+'.png',timeou
 await p.waitForSelector('body[data-model=blender]')
 
 const click=t=>p.getByText(t,{exact:true}).last().click()
+const kitSelect=p.getByLabel('测试套件',{exact:true})
+for(const [id,kit] of [['32','DBV'],['86','DCK'],['00','DSF'],['02','DRL'],['08','YZP']]){
+ await kitSelect.selectOption('SN74LVC1G'+id)
+ await p.waitForSelector('body[data-kit="'+kit+'"]')
+ await wait()
+ assert.equal(await p.locator('main').getAttribute('data-paths'),'1-A,1-VCC')
+ if(kit==='DBV')await snap('kit-dbv')
+ if(kit==='DSF'){
+   await click('LB 电路')
+   await p.locator('.board').getByText(/5 脚 NC/).waitFor()
+   await snap('kit-dsf')
+   await click('返回 3D')
+ }
+}
 await snap('blender-view');await click('DPS 调试')
 const powerRows=p.locator('.power tbody tr')
 const nextLine=async n=>{for(let i=0;i<n;i++)await click('单步')}
@@ -84,6 +98,13 @@ await click('Pattern 功能')
 await click('四站运行');await click('暂停测试');await click('继续测试');await verdict('PASS')
 const icc=()=>p.locator('tbody tr').nth(2).locator('td').nth(4).innerText()
 assert.equal(await icc(),'0.927')
+for(const [id,expected] of [['86','01010010'],['00','11011010'],['02','10001000']]){
+ await kitSelect.selectOption('SN74LVC1G'+id)
+ assert.equal(await p.getByLabel('芯片型号').inputValue(),'SN74LVC1G'+id)
+ await test('PASS')
+ const bits=await p.locator('tbody tr td:nth-child(3)').allTextContents()
+ assert.equal(bits.map(s=>s.split('/')[1].trim()).join(''),expected)
+}
 await select('芯片型号','SN74LVC1G32')
 await test('PASS')
 assert.equal(await icc(),'0.003')

@@ -3,8 +3,14 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import asset from './ate.glb?inline'
 import sites from './sites.json'
-export {sites}
-export const names=['支撑柜','测试头','PE 仪器卡','同轴线束','Pogo Block','负载板','测试插座','BGA DUT','DPS 电源板']
+import fixtures from './fixtures.json'
+import dbv from './DBV.glb?inline'
+import dck from './DCK.glb?inline'
+import drl from './DRL.glb?inline'
+import dsf from './DSF.glb?inline'
+export {sites,fixtures}
+export type Kit=keyof typeof fixtures
+export const names=['支撑柜','测试头','PE 仪器卡','同轴线束','Pogo Block','负载板','测试插座','DUT 芯片','DPS 电源板']
 export const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 export const pins=['A','B','Y'] as const
 export type Net=keyof typeof sites[number]['nets']
@@ -28,15 +34,34 @@ export function powerWire(f:number,i:number){
 }
 export function model(scene:T.Scene){
  const groups=names.map((name,i)=>{const g=new T.Group();g.name=name;g.userData.id=i;scene.add(g);return g})
- new GLTFLoader().loadAsync(asset).then(({scene:source})=>{
-   ;['Tower','Head','PE','','Pogo','LoadBoard','Socket','DUT','DPS'].forEach((name,i)=>{
-     if(!name)return
+ const loader=new GLTFLoader()
+ const variants=new Map<Kit,T.Object3D[]>()
+ let active:Kit='YZP'
+ function mount(kit:Kit){
+   active=kit
+   const parts=variants.get(kit)
+   if(!parts)return
+   parts.forEach((node,j)=>groups[j+5].clear().add(node))
+   document.body.dataset.kit=kit
+ }
+ const assets={YZP:asset,DBV:dbv,DCK:dck,DRL:drl,DSF:dsf}
+ Promise.all((Object.keys(assets) as Kit[]).map(async kit=>{
+   const {scene:source}=await loader.loadAsync(assets[kit])
+   function part(name:string,i:number){
      const node=source.getObjectByName(name)!
      node.traverse(o=>o.userData.id=i)
-     groups[i].add(node)
-   })
-   document.body.dataset.model='blender'
- }).catch(e=>{console.error(e);document.body.dataset.model='error'})
+     return node
+   }
+   if(kit==='YZP'){
+     ;['Tower','Head','PE','','Pogo','','','','DPS'].forEach((name,i)=>{
+       if(name)groups[i].add(part(name,i))
+     })
+   }
+   variants.set(kit,['LoadBoard','Socket','DUT'].map((name,i)=>
+     part(kit==='YZP'?name:name+'_'+kit,5+i)))
+   if(active===kit)mount(kit)
+ })).then(()=>{document.body.dataset.model='blender'})
+   .catch(e=>{console.error(e);document.body.dataset.model='error'})
  const jacket=new T.MeshStandardMaterial({color:0x101820,roughness:.41})
  const cables=Array.from({length:12},(_,i)=>{
    const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(wire(0,i)),48,.039,10,false),jacket)
@@ -47,5 +72,5 @@ export function model(scene:T.Scene){
      new T.MeshStandardMaterial({color:i%2?0x192539:0xc53324,roughness:.44}))
    mesh.userData.id=8;scene.add(mesh);return mesh
  })
- return {groups,cables,power}
+ return {groups,cables,power,mount}
 }

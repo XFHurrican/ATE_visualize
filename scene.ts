@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
-import {model,v,wire,powerWire,sites,port,pins,type Net} from './model'
+import {model,v,wire,powerWire,fixtures,type Kit,port,pins,type Net} from './model'
 export function setup(el:HTMLElement,select:(i:number)=>void){
  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,150)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
@@ -14,7 +14,8 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  scene.environmentIntensity=.68
  const light=new T.DirectionalLight(0xfff5ee,1.34);light.position.set(4,9,6);scene.add(light)
  const rim=new T.DirectionalLight(0x96cfff,1.35);rim.position.set(-6,6,-6);scene.add(rim)
- const {groups,cables,power}=model(scene)
+ const {groups,cables,power,mount}=model(scene)
+ let sites=fixtures.YZP.sites,kit:Kit="YZP"
  let site=0,net:Net='A',pe:Net='A',dps:Net='VCC'
  const grid=new T.GridHelper(50,50,0x537699,0x537699);grid.position.y=-1.28;grid.material.transparent=true;grid.material.opacity=.07;scene.add(grid)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
@@ -79,7 +80,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  }
  const land=local(5,v(px,3.84,pz)),pad=local(5,v(x,4.04,z)),base=local(6,v(x,4.04,z)),tip=local(6,v(x,4.28,z)),ball=local(7,v(x,4.28,z))
  gap(pin,land);run(land,...points.map(([a,b])=>local(5,v(a,4.028,b))),pad)
- gap(pad,base);run(base,tip);gap(tip,ball);run(ball,local(7,v(x,4.38,z)))
+ gap(pad,base);run(base,tip);gap(tip,ball);run(ball,local(7,v(x,kit==="YZP"?4.38:4.304,z)))
  el.dataset[layer===signal?'peGaps':'dpsGaps']=JSON.stringify(gaps)
 
  }
@@ -136,7 +137,9 @@ export function setup(el:HTMLElement,select:(i:number)=>void){
  if(!m.hidden)used.push(y)
  m.style.left=(p.x+1)*w/2+'px';m.style.top=(1-p.y)*h/2+'px'})
  renderer.render(scene,cam)})
- return {frame,explode,channel(i:number,key:Net,signalNet:Net){site=i;net=key;pe=signalNet;dps=key==='GND'?'GND':'VCC';const s=sites[i];targets[7].set(s.x,4.4,s.z);targets[6].set(s.x,4.18,s.z);targets[4].set(s.nets[key][0][0],3.84,s.nets[key][0][1]);explode(f)},trace(on:boolean,state:string,inDebug:boolean,inVector:boolean){
+ return {frame,explode,channel(i:number,key:Net,signalNet:Net,next:Kit){
+ if(kit!==next){kit=next;sites=fixtures[kit].sites;mount(kit)}
+ site=i;net=key;pe=signalNet;dps=key==='GND'?'GND':'VCC';const s=sites[i];targets[7].set(s.x,4.4,s.z);targets[6].set(s.x,4.18,s.z);targets[4].set(s.nets[key][0][0],3.84,s.nets[key][0][1]);explode(f)},trace(on:boolean,state:string,inDebug:boolean,inVector:boolean){
    phase=state;debug=inDebug;vector=inVector
    signal.circuit.visible=supply.circuit.visible=on
    el.dataset.tracing=String(on)

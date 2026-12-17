@@ -62,3 +62,15 @@ footer .notice b{color:#dae6f3;font:600 12px "Microsoft YaHei",sans-serif}
 main{bottom:157px}
 @media(min-width:931px){main.testing{bottom:180px}}
 @media(max-width:850px),(max-height:620px){main:not(.testing){bottom:180px}footer .notice{text-align:left}}
+.kit{display:flex;align-items:center;gap:8px;margin-left:10px;min-width:0}
+.kit select{background:#102534;color:#dcf5fb;border:1px solid #30617a;border-radius:7px;padding:7px;font-size:13px;cursor:pointer;min-width:0;max-width:100%}
+.kit-info{font-size:11px;color:#89ccdd;margin:4px 0 7px}
+@media(max-width:1040px){.kit span{display:none}.kit{margin:0;flex:1;max-width:260px}header{padding:0 10px;gap:5px;font-size:0}header button{font-size:12px;padding:7px}}
+@media(max-width:740px){
+ header{height:82px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px 9px;grid-template-rows:35px 32px}
+ header b{display:none}.kit{grid-column:1/-1;max-width:none}.kit select{flex:1;font-size:12px;padding:5px}.kit span{display:block}
+ header button,header button:first-of-type{font-size:11px;padding:6px 2px;margin:0}
+ aside{top:85px}aside .kit-info{display:none}main:not(.testing){top:128px}main.testing{top:82px}
+}
+@media(max-height:550px) and (max-width:740px){.board,.bench{top:82px}main:not(.testing){top:82px}aside{display:none}}
+@media(max-width:1040px){.brand-title{display:none}}

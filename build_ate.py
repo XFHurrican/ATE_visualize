@@ -212,74 +212,144 @@ for site in sites:
         cyl(gold,a,3.78,b,.064,.046)
         for j in [-1,1]:cyl(gold,a+j*.141,3.808,b,.026,.064,1,10)
 finish('Pogo')
-begin()
-box(pcb,0,3.94,0,6.12,.16,5.29,.069)
-for s in [-1,1]:
-    box(gold,0,3.924,s*2.644,5.93,.008,.004)
-    for x in [-2.9,0,2.9]:
-        for z in [.12,1.91]:
-            cyl(steel,x,4.03,z*s,.092,.036)
-            screw(x,4.062,z*s,.065)
-for i,site in enumerate(sites):
-    x,z,s=site['x'],site['z'],site['s']
-    for name,route in site['nets'].items():
-        a,b=route[0]
-        for j in [-1,0,1]:
-            cyl(gold,a+j*.141,3.85,b,.048 if j else .075,.02)
-            if j:
-                cyl(cu,a+j*.141,3.94,b,.018,.18,1,8)
-                cyl(gold,a+j*.141,4.024,b,.027,.01,1,8)
-        cyl(gold,a,3.938,b,.033,.188)
-        cyl(slate,a,4.033,b,.014,.006)
-        for (u,v),(w,t) in zip(route,route[1:]):
-            if name in ['A','B','Y'] and (u,v)==tuple(route[0]):
-                link(cu,(u,4.019,v),(u,4.019,z+s*.998),.011,8)
-                v=z+s*.842
-            link(cu,(u,4.019,v),(w,4.019,t),.018 if name in ['GND','VCC'] else .011,8)
-        u,v=route[-1]
-        cyl(gold,u,4.03,v,.078,.02)
-        if name in ['A','B','Y']:
-            for j in [-1,1]:box(edge,a,4.052,z+s*(.92+j*.078),.104,.06,.05)
-            box(bk,a,4.057,z+s*.92,.1,.061,.12)
-            box(white,a,4.089,z+s*.92,.049,.002,.016)
-    # Local bypass pair. Return lands have ground stitching vias.
-    for j in range(2):
-        cx=x+s*(.73+j*.214)
-        cz=z-s*.22
-        for k in [-1,1]:box(edge,cx,4.06,cz+s*k*.12,.13,.075,.071)
-        box(cream,cx,4.059,cz,.124,.077,.18,.013)
-        link(cu,(cx,4.021,cz+.12*s),(x+s*.7,4.021,z-s*.10),.023)
-        cyl(gold,cx,4.023,cz-.198*s,.032,.014)
-        link(cu,(cx,4.021,cz-.12*s),(cx,4.021,cz-.198*s),.021)
-    for j in range(12):
-        for side in [-1,1]:
-            a=x+s*(j*.188-1.078);b=z+s*(.67 if side==1 else -.66)
-            if side==1 and min(abs(j*.188-1.078-u) for u in [-1.07,-.67,-.19,.19,1.10])<.078:continue
-            cyl(gold,a,4.024,b,.024,.01,1,8);cyl(bk,a,4.03,b,.012,.006,1,8)
-    for j in range(i+1):box(white,x-.07*j,4.025,z-.81*s,.032,.009,.13)
-finish('LoadBoard')
-begin()
-for site in sites:
-    x,z=site['x'],site['z']
-    box(slate,x,4.117,z,1.09,.138,1.09,.058)
-    for j in [-1,1]:
-        box(bk,x+j*.485,4.24,z,.125,.216,1.08,.031)
-        box(bk,x,4.24,z+j*.485,.87,.216,.124,.029)
-        for k in [-1,1]:screw(x+j*.479,4.35,z+k*.477,.049)
-    for route in site['nets'].values():
-        a,b=route[-1]
-        cyl(gold,a,4.16,b,.039,.24)
-        cyl(steel,a,4.2,b,.071,.042)
-        cyl(gold,a,4.251,b,.053,.052)
-finish('Socket')
-begin()
-for site in sites:
-    x,z,s=site['x'],site['z'],site['s']
-    for route in site['nets'].values():ball(route[-1][0],4.326,route[-1][1])
-    box(pcb,x,4.39,z,.66,.036,.778,.013)
-    box(bk,x,4.482,z,.654,.148,.77,.04)
-    cyl(edge,x-.236*s,4.557,z-.267*s,.035,.006)
-    for j in range(5):box(steel,x+.052*j-.104,4.557,z,.018,.003,.18 if j%2 else .123)
-finish('DUT')
+
+# Replaceable fixtures share only the fixed pogo side of the interface.
+# Half row spacing, pitch, socket half-width/depth, mold width/depth, mask.
+fixtures={
+    'YZP':(.19,.22,.54,.54,.654,.77,pcb),
+    'DBV':(.422,.30,.61,.62,.53,.92,metal('DBV mask','10476b',.18)),
+    'DCK':(.346,.245,.532,.51,.423,.716,metal('DCK mask','13615c',.2)),
+    'DSF':(.162,.173,.398,.398,.423,.455,metal('DSF mask','492e67',.18)),
+    'DRL':(.285,.196,.483,.446,.346,.583,metal('DRL mask','283447',.2)),
+}
+def export_selected(filename,objects):
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in objects:obj.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(root/filename),use_selection=True,
+        export_format='GLB',export_yup=True,export_texcoords=False)
+
+fixed=list(bpy.context.scene.objects)
+variants={}
+for kind,(dx,pitch,hx,hz,width,depth,mask) in fixtures.items():
+    layout=[]
+    for site in sites:
+        x,z,s=site['x'],site['z'],site['s']
+        nets={}
+        for name,path in paths.items():
+            u=dx if name in ('Y','VCC') else -dx
+            v={'A':-pitch,'B':0,'GND':pitch,'Y':pitch,'VCC':-pitch}[name]
+            points=path[:-1]+[(u,v)]
+            if kind!='YZP':
+                if name=='A':points=[path[0],(-1.07,-.08),(-.71,-.44),(-dx-.14,-.44),(u,v)]
+                if name=='B':points=[path[0],(-.67,.18),(-.49,0),(u,v)]
+                if name in ('Y','GND'):
+                    a=path[0][0]
+                    points=[path[0],(a,.62),(u,.62-abs(a-u)),(u,v)]
+            nets[name]=[[round(x+s*a,4),round(z+s*b,4)] for a,b in points]
+            assert nets[name][0]==site['nets'][name][0]
+        layout.append(dict(x=x,z=z,s=s,nets=nets))
+    variants[kind]=dict(sites=layout,hx=hx,hz=hz)
+    begin()
+    box(mask,0,3.94,0,6.12,.16,5.29,.069)
+    for s in [-1,1]:
+        box(gold,0,3.924,s*2.644,5.93,.008,.004)
+        for x in [-2.9,0,2.9]:
+            for z in [.12,1.91]:
+                cyl(steel,x,4.03,z*s,.092,.036)
+                screw(x,4.062,z*s,.065)
+    for i,site in enumerate(layout):
+        x,z,s=site['x'],site['z'],site['s']
+        for name,route in site['nets'].items():
+            a,b=route[0]
+            for j in [-1,0,1]:
+                cyl(gold,a+j*.141,3.85,b,.048 if j else .075,.02)
+                if j:
+                    cyl(cu,a+j*.141,3.94,b,.018,.18,1,8)
+                    cyl(gold,a+j*.141,4.024,b,.027,.01,1,8)
+            cyl(gold,a,3.938,b,.033,.188)
+            cyl(slate,a,4.033,b,.014,.006)
+            for (u,v),(w,t) in zip(route,route[1:]):
+                if name in ['A','B','Y'] and (u,v)==tuple(route[0]):
+                    link(cu,(u,4.019,v),(u,4.019,z+s*.998),.011,8)
+                    v=z+s*.842
+                link(cu,(u,4.019,v),(w,4.019,t),.018 if name in ['GND','VCC'] else .011,8)
+            u,v=route[-1]
+            if kind=='YZP':cyl(gold,u,4.03,v,.078,.02)
+            else:box(gold,u,4.03,v,.113,.02,.099)
+            if name in ['A','B','Y']:
+                for j in [-1,1]:box(edge,a,4.052,z+s*(.92+j*.078),.104,.06,.05)
+                box(bk,a,4.057,z+s*.92,.1,.061,.12)
+                box(white,a,4.089,z+s*.92,.049,.002,.016)
+        # Local bypass pair. Return lands have ground stitching vias.
+        for j in range(2):
+            cx=x+s*(.73+j*.214)
+            cz=z-s*.22
+            for k in [-1,1]:box(edge,cx,4.06,cz+s*k*.12,.13,.075,.071)
+            box(cream,cx,4.059,cz,.124,.077,.18,.013)
+            link(cu,(cx,4.021,cz+.12*s),(x+s*.7,4.021,z-s*.10),.023)
+            cyl(gold,cx,4.023,cz-.198*s,.032,.014)
+            link(cu,(cx,4.021,cz-.12*s),(cx,4.021,cz-.198*s),.021)
+        for j in range(12):
+            for side in [-1,1]:
+                a=x+s*(j*.188-1.078);b=z+s*(.67 if side==1 else -.66)
+                if side==1 and min(abs(j*.188-1.078-u) for u in [-1.07,-.67,-.19,.19,1.10])<.078:continue
+                cyl(gold,a,4.024,b,.024,.01,1,8);cyl(bk,a,4.03,b,.012,.006,1,8)
+        for j in range(i+1):box(white,x-.07*j,4.025,z-.81*s,.032,.009,.13)
+        if kind=='DSF':box(gold,x+s*dx,4.03,z,.113,.02,.099)
+    parts=[finish('LoadBoard')]
+    begin()
+    for site in layout:
+        x,z,s=site['x'],site['z'],site['s']
+        box(slate,x,4.117,z,2*hx,.138,2*hz,.04)
+        for j in [-1,1]:
+            box(bk,x+j*(hx-.05),4.24,z,.1,.216,2*hz,.018)
+            box(bk,x,4.24,z+j*(hz-.05),2*hx-.2,.216,.1,.018)
+            for k in [-1,1]:screw(x+j*(hx-.05),4.35,z+k*(hz-.05),.038)
+        contacts=[route[-1] for route in site['nets'].values()]
+        if kind=='DSF':contacts.append([x+s*dx,z])
+        for a,b in contacts:
+            cyl(gold,a,4.16,b,.032,.24)
+            cyl(steel,a,4.2,b,.06,.042)
+            if kind=='YZP':cyl(gold,a,4.251,b,.053,.052)
+            else:box(gold,a,4.255,b,.087,.05,.073,.008)
+        if kind in ('DBV','DRL','DCK'):
+            for side in [-1,1]:
+                box(steel,x+side*(hx-.05),4.363,z,.095,.04,hz,.015)
+    parts.append(finish('Socket'))
+    begin()
+    for site in layout:
+        x,z,s=site['x'],site['z'],site['s']
+        if kind=='YZP':
+            for route in site['nets'].values():ball(route[-1][0],4.326,route[-1][1])
+            box(pcb,x,4.39,z,.66,.036,.778,.013)
+            bottom,height=4.408,.148
+        elif kind=='DSF':
+            for side in [-1,1]:
+                for j in [-1,0,1]:box(gold,x+side*dx,4.293,z+j*pitch,.092,.026,.078)
+            bottom,height=4.306,.109
+        else:
+            bottom,height=4.337,.19 if kind=='DBV' else .145
+            for route in site['nets'].values():
+                a,b=route[-1];side=1 if a>x else -1
+                bend=x+side*(dx-.054)
+                box(edge,a,4.295,b,.112,.03,.081,.008)
+                box(edge,bend,4.352,b,.031,.121,.081,.007)
+                box(edge,(x+side*width/2+bend)/2,4.398,b,dx-.054-width/2+.022,.03,.081)
+        top=bottom+height
+        box(bk,x,bottom+height/2,z,width,height,depth,.03)
+        cyl(edge,x-(width/2-.056)*s,top+.002,z-(depth/2-.057)*s,.025,.005)
+        for j in range(5):box(steel,x+.042*j-.084,top+.002,z,.015,.003,.118 if j%2 else .08)
+    parts.append(finish('DUT'))
+    collection=bpy.data.collections.new('Kit '+kind)
+    bpy.context.scene.collection.children.link(collection)
+    for obj,part in zip(parts,['LoadBoard','Socket','DUT']):
+        collection.objects.link(obj)
+        bpy.context.scene.collection.objects.unlink(obj)
+        obj.name=part if kind=='YZP' else part+'_'+kind
+    if kind=='YZP':export_selected('ate.glb',fixed+parts)
+    else:
+        export_selected(kind+'.glb',parts)
+        collection.hide_viewport=True
+        collection.hide_render=True
+(root/'fixtures.json').write_text(json.dumps(variants,indent=2))
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'ATE.blend'),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(root/'ate.glb'),export_format='GLB',export_yup=True,export_texcoords=False)

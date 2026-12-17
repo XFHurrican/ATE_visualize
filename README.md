@@ -17,6 +17,20 @@
 3. **制造单站故障。** 打开「芯片测试」→「OS 开短路」，选中 S2，选择「B 脚开路」，点击「四站运行」。预期只有 S2 报 FAIL。点击 S2 和其他站的 B 脚数据行，对比电压与电流。
 4. **排查上电问题。** 打开「DPS 调试」，选择「S2 限流」，点击「单步」逐行执行。第二次 `measure()` 后比较四站读数。若已执行到下电，可点击读数记录回看。
 
+## 更换四站测试套件
+
+在页面顶部选择「测试套件」，四站的负载板、插座、芯片一同更换。机头、Pogo 对接面和仪器通道保持不变。也可以在芯片测试或 DPS 调试面板切换型号。更换型号会重置测试进度和采样结果，保留当前站点、爆炸位置和相机视角。
+
+| 芯片与资料 | 功能 | 负载板 / 插座 | 3.3 V 下模型 Cpd |
+| --- | --- | --- | --- |
+| [SN74LVC1G08](https://www.ti.com/lit/ds/symlink/sn74lvc1g08.pdf) | 与 | LB-YZP · DSBGA-5 | 26 pF |
+| [SN74LVC1G32](https://www.ti.com/lit/ds/symlink/sn74lvc1g32.pdf) | 或 | LB-DBV · SOT-23-5 | 21 pF |
+| [SN74LVC1G86](https://www.ti.com/lit/ds/symlink/sn74lvc1g86.pdf) | 异或 | LB-DCK · SC70-5 | 22 pF |
+| [SN74LVC1G00](https://www.ti.com/lit/ds/symlink/sn74lvc1g00.pdf) | 与非 | LB-DSF · X2SON-6 | 23 pF |
+| [SN74LVC1G02](https://www.ti.com/lit/ds/symlink/sn74lvc1g02.pdf) | 或非 | LB-DRL · SOT-5X3 | 23 pF |
+
+试着切换 [SOT-23 引脚套件](kit-dbv.png) 和 [X2SON 底部焊盘套件](kit-dsf.png)，打开 LB 电路查看 VCC 的连接变化。五脚套件用 5 脚供电，六脚 DSF 的 5 脚为 NC，不接仪器，6 脚供电。套件为演示选型，几何按可视化需要放大，四站共用同一器件型号。
+
 ## 读懂双通路
 
 | 颜色 | 通路 | 在模型中追踪什么 |
@@ -50,13 +64,16 @@
 | [OS 开短路](os.png) | 正常、B 脚开路、B 脚短路 | VCC 为 0 V，参数测量单元（PMU）逐脚强制 −100 µA，读取引脚电压 |
 | [Pattern 功能](pattern.png) | 向量速率、输出负载、第 5 个向量响应翻转 | 对照 A、B、期望 Y、采样 Y、输出电压和周期平均 ICC |
 
-可选 [TI SN74LVC1G08 与门](https://www.ti.com/lit/ds/symlink/sn74lvc1g08.pdf) 和 [TI SN74LVC1G32 或门](https://www.ti.com/lit/ds/symlink/sn74lvc1g32.pdf)。两种器件使用相同的八组输入，便于直接比较。比如第 2 组输入为 01，与门输出 0，或门输出 1。
+可选 [TI SN74LVC1G08 与门](https://www.ti.com/lit/ds/symlink/sn74lvc1g08.pdf) 和 [TI SN74LVC1G32 或门](https://www.ti.com/lit/ds/symlink/sn74lvc1g32.pdf)。五种器件使用相同的八组输入，便于直接比较。比如第 2 组输入为 01，与门输出 0，或门输出 1。
 
 ```text
 向量编号    1   2   3   4   5   6   7   8
 输入 AB    00  01  11  10  00  11  01  11
 与门 Y      0   0   1   0   0   1   0   1
 或门 Y      0   1   1   1   0   1   1   1
+异或 Y      0   1   0   1   0   0   1   0
+与非 Y      1   1   0   1   1   0   1   0
+或非 Y      1   0   0   0   1   0   0   0
 ```
 
 ## DPS 调试
@@ -135,7 +152,9 @@ npm run build
 npm test
 ```
 
-**重建会覆盖** [ATE.blend](ATE.blend)、[ate.glb](ate.glb) 和 [sites.json](sites.json)。若直接编辑过 Blender 源文件，请先另存副本。
+**重建会覆盖** [ATE.blend](ATE.blend)、[ate.glb](ate.glb) 、DBV / DCK / DSF / DRL 四个 GLB 文件、[sites.json](sites.json) 与 [fixtures.json](fixtures.json)。在 Blender 中请仅启用一个 Kit 集合，默认显示 Kit YZP。若直接编辑过 Blender 源文件，请先另存副本。
+
+运行 `node verify-kits.mjs` 可直接检查五套 GLB 的探针、负载板、插座与 DUT 接触面，每套覆盖四站的 A、B、Y、VCC 和 GND。
 
 ### 源码导航
 

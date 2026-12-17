@@ -1,14 +1,17 @@
-import {sites,type Net} from './model'
+import {devices,type Device} from './simulation'
+import {fixtures,type Net} from './model'
 const nets:Net[]=['A','B','GND','Y','VCC']
 const colors=['#66e5ff','#a6acff','#9fb4c4','#ffc574','#f48f8f']
-export function Board({site,net,select,close}:{site:number,net:Net,select:(site:number,net:Net)=>void,close:()=>void}){
+export function Board({chip,site,net,select,close}:{chip:Device,site:number,net:Net,select:(site:number,net:Net)=>void,close:()=>void}){
  const id=site+1
+ const {kit,pkg}=devices[chip],{sites,hx,hz}=fixtures[kit],six=kit==='DSF'
  return <div className="board" role="dialog" aria-label="负载板电路">
  <div className="line"><strong>LB · 四站负载板</strong><button onClick={close}>返回 3D</button></div>
  <div className="sites">{sites.map((_,i)=><button key={i} className={i===site?'on':''} onClick={()=>select(i,net)}>S{i+1}</button>)}</div>
+ <div className="hint">{chip} · {pkg} · LB-{kit}{six?" · 5 脚 NC 悬空":""}</div>
  <svg viewBox="0 0 380 253" aria-label="单站原理图">
  <rect x="264" y="22" width="109" height="196" rx="6" fill="#1c3448"/>
- <text x="276" y="42">U{id} · YZP</text><text x="6" y="16">仪器 / J{id}</text>
+ <text x="276" y="42">U{id} · {kit}</text><text x="6" y="16">仪器 / J{id}</text>
  {nets.map((n,i)=>{
  const y=[68,101,203,134,170][i],channel=[0,1,-1,2,-1][i]
  return <g key={n} fill={colors[i]} onClick={()=>select(site,n)} className="net">
@@ -17,7 +20,7 @@ export function Board({site,net,select,close}:{site:number,net:Net,select:(site:
  <text x="62" y={y+4}>{id}.{i+1}</text>
  <path stroke={colors[i]} d={channel>=0?'M88 '+y+'h44v-5h34v10h-34v-5M166 '+y+'H265':'M88 '+y+'H265'}/>
  {channel>=0&&<text x="116" y={y-9} fontSize="10">R{id}{channel+1} · 0 Ω</text>}
- <text x="278" y={y+4}>{i+1}　{n}</text>
+ <text x="278" y={y+4}>{six&&n==="VCC"?6:i+1}　{n}</text>
  </g>})}
  {[131,218].map((x,i)=><g key={x}><path stroke="#a6dcf8" d={'M'+x+' 170v13m-9 0h18m-18 6h18m-9 0v14'}/>
  {[170,203].map(y=><circle key={y} cx={x} cy={y} r="2.6" fill="#d7eefa"/>)}
@@ -27,7 +30,8 @@ export function Board({site,net,select,close}:{site:number,net:Net,select:(site:
  <svg viewBox="-325 -286 650 572" aria-label="走线俯视图">
  <rect x="-306" y="-264" width="612" height="528" rx="15" fill="#083a32" stroke="#729e8c" strokeWidth="3"/>
  {sites.map(({x,z,s,nets:routes},j)=><g key={j}>
- <rect x={x*100-55} y={z*100-55} width="110" height="110" stroke="#89bda5" strokeDasharray="6 4" fill="#061e22"/>
+ <rect x={(x-hx)*100} y={(z-hz)*100} width={hx*200} height={hz*200} stroke="#89bda5" strokeDasharray="6 4" fill="#061e22"/>
+ {six&&<circle cx={(x+s*.162)*100} cy={z*100} r="5" fill="#aeb6bf"/>}
  <text x={x*100-15} y={z*100-76*s} fontSize="28" fill="#fff">S{j+1}</text>
  {nets.map((n,i)=>{
  const p=routes[n],color=colors[i]
@@ -46,4 +50,3 @@ export function Board({site,net,select,close}:{site:number,net:Net,select:(site:
  <small>概念设计 · 未做阻抗、回流与制造规则验证</small>
  </div>
 }
-

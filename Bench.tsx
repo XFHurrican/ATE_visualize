@@ -70,7 +70,7 @@ export function Bench({config,change,signal,site,chooseSite,route}:Props){
  })}</div>
  <div className="hint">四站同步 · 选中 S{site+1} · 故障仅注入本站</div>
  <select aria-label="芯片型号" value={chip} onChange={e=>update({chip:e.target.value as Device})}>
- {(Object.keys(devices) as Device[]).map(id=><option key={id} value={id}>TI {id} · {devices[id].name}</option>)}</select>
+ {(Object.keys(devices) as Device[]).map(id=><option key={id} value={id}>TI {id} · {devices[id].name} · {devices[id].pkg}</option>)}</select>
  <div className="line">{(['OS','Pattern'] as Mode[]).map(m=><button key={m} className={mode===m?'on':''} onClick={()=>update({mode:m,fault:'正常'})}>{m==='OS'?'OS 开短路':'Pattern 功能'}</button>)}</div>
  <div className="line">
  {os?<small>VCC 0 V · 强制 −100 µA</small>:<>

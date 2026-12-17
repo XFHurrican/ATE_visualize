@@ -1,7 +1,10 @@
 export const devices = {
-  SN74LVC1G08: { name: '与门', cpd: 26, logic: (a:number,b:number)=>a & b },
-  SN74LVC1G32: { name: '或门', cpd: 21, logic: (a:number,b:number)=>a | b }
-}
+  SN74LVC1G08: { name: '与门', kit:'YZP', pkg:'DSBGA-5', cpd: 26, logic: (a:number,b:number)=>a & b },
+  SN74LVC1G32: { name: '或门', kit:'DBV', pkg:'SOT-23-5', cpd: 21, logic: (a:number,b:number)=>a | b },
+  SN74LVC1G86: { name:'异或门', kit:'DCK', pkg:'SC70-5', cpd:22, logic:(a:number,b:number)=>a ^ b },
+  SN74LVC1G00: { name:'与非门', kit:'DSF', pkg:'X2SON-6', cpd:23, logic:(a:number,b:number)=>1-(a & b) },
+  SN74LVC1G02: { name:'或非门', kit:'DRL', pkg:'SOT-5X3', cpd:23, logic:(a:number,b:number)=>1-(a | b) }
+} as const
 export type Device = keyof typeof devices
 export type Mode = 'OS' | 'Pattern'
 export interface Config {

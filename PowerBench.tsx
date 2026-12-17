@@ -8,6 +8,7 @@ export function PowerBench({site,choose,chip,change,signal,focus,setVector}:{
  setVector:(v:boolean)=>void,signal:(phase:Trace)=>void,focus:(id:number)=>void
 }){
  const [code,edit]=useState(demo),[cursor,seek]=useState(0),[running,run]=useState(false)
+ useEffect(()=>{run(false);seek(0)},[chip])
  const result=useMemo(()=>{
    try{return {frames:compile(code,chip),error:''}}
    catch(e){return {frames:compile(demo,chip).slice(0,1),error:(e as Error).message}}
@@ -80,4 +81,3 @@ export function PowerBench({site,choose,chip,change,signal,focus,setVector}:{
  <button className="play" disabled={!!error} onClick={()=>{if(!running&&(!cursor||cursor===last))seek(1);run(!running)}}>{running?'暂停脚本':cursor&&cursor!==last?'继续脚本':'运行脚本'}</button></div>
  </section>
 }
-
