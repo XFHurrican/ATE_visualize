@@ -121,7 +121,7 @@ for side in [-1,1]:
         cyl(slate,side*3.43,3.67,z,.178,.118)
         cyl(edge,side*3.43,3.79,z,.104,.28)
     box(slate,side*3.16,3.715,0,.19,.18,4.38,.04)
-for i in range(10):
+for i in range(7):
     x=-3.39+i*.448
     box(pcb,x,1.75,-.15,.075,2.46,4.97)
     box(steel,x,1.77,2.4,.435,2.84,.32,.038)
@@ -135,13 +135,43 @@ for i in range(10):
 for j in range(14):
     for y in [.31,3.25]:box(steel,1.03+j*.19,y,0,.06,.07,5.45)
 finish('Head')
+# Four isolated output stages. Pair terminals coincide with powerWire in model.ts.
+begin()
+box(pcb,.06,1.75,.1,.094,2.48,5.1,.024)
+box(blue,.06,1.75,2.72,.38,2.78,.15,.034)
+for y in [.47,3.03]:
+    box(edge,.06,y,0,.21,.106,5.34,.025)
+    cyl(slate,.06,y,2.81,.055,.06,2,6)
+for i in range(4):
+    y=.94+i*.54
+    box(slate,.06,y,2.807,.29,.37,.046,.018)
+    for j in range(i+1):
+        box(white,-.035+j*.061,y,2.834,.031,.13,.009)
+    for j in range(2):
+        h=y+j*.15
+        box(cu,.112,h,1.68,.016,.06,1.34)
+        cyl(red if j==0 else bk,.221,h,1.1,.071,.214,0)
+        cyl(edge,.333,h,1.1,.054,.048,0)
+    for j in range(3):
+        z=2.32-j*.316
+        cyl(steel,.217,y+.079,z,.132,.216,0)
+        cyl(edge,.332,y+.079,z,.116,.023,0)
+        box(slate,.347,y+.079,z,.009,.018,.17)
+    for j in range(4):
+        z=.68-j*.79
+        box(bk,.178,y+.07,z,.14,.36,.51,.032)
+        for k in range(7):
+            box(steel,.283,y+.07,z-.222+k*.074,.107,.32,.029)
+        for k in range(4):
+            box(cream,.135,y-.09+k*.102,z-.341,.06,.068,.092)
+finish('DPS')
 begin()
 box(pcb,1.31,1.75,.1,.1,2.48,5.1,.025)
 box(al,1.29,1.75,2.72,.34,2.78,.15,.034)
 for y in [.47,3.03]:
     box(edge,1.3,y,0,.24,.106,5.34,.027)
     cyl(slate,1.3,y,2.81,.055,.06,2,6)
-for i in range(10):
+for i in range(7):
     for j in range(6):
         z=2.31-i*.49;y=.78+j*.39
         if (j in [2,3] and i in [1,2,3]) or (i in [4,5] and j in [1,2,3,4]):continue

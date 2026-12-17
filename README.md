@@ -4,7 +4,7 @@
 
 开发使用 Node 22、npm ci、npm run dev。npm run build 执行 TypeScript 检查和 Vite 单文件打包。npm test 用本机 Edge 打开离线产物并更新截图。
 
-- build_ate.py 在 Blender 5.3 生成 ATE.blend、ate.glb 和 sites.json。model.ts 加载七组静态模型并生成 12 根可变形同轴线。
+- build_ate.py 在 Blender 5.3 生成 ATE.blend、ate.glb 和 sites.json。model.ts 加载八组静态模型并生成 12 根可变形同轴线和 4 对电源线。
 - scene.ts 控制相机、拾取、爆炸位移和单通道显示
 - main.tsx、Bench.tsx 和 style.css 提供三维视图、测试控制和逐行回看，simulation.ts 定义器件和电流模型
 
@@ -39,8 +39,28 @@ Edge 无头浏览器，桌面 1366×850，手机视口 390×844。verify.mjs 读
 |S3|PE7–9|DPS3|R31–33|C31、C32|
 |S4|PE10–12|DPS4|R41–43|C41、C42|
 
-- 每条数字通道经同轴、Pogo、板底接触盘、过孔和 0 Ω 跳线到 Socket。负载板设计假设 PE 支持切换至 PMU。电源及公共地从 Pogo 接入，未建模 DPS 仪器及其线束。
+- 每条数字通道经同轴、Pogo、板底接触盘、过孔和 0 Ω 跳线到 Socket。负载板设计假设 PE 支持切换至 PMU。DPS 板的四对输出线分别连接各站 VCC 和 GND 探针，板上公共地回路按等效电阻简化。
 - 设计假设 L1 走线与器件、L2 连续参考地、L3 预留分站电源铜、L4 对接盘。每站 VCC 就近并联 100 nF 和 1 µF 到地，周边地针与过孔接参考地。界面绘制主要网络和旁路支路，内部铜层未实体化。模型没有执行 PCB DRC、阻抗控制、电源完整性或机械干涉验证，不能作为投产设计。
 - 在本机项目根目录运行 `D:\blender\blender.exe -b --factory-startup --python-exit-code 1 -P build_ate.py` 可重建模型，覆盖 .blend、.glb 与站点数据。手工编辑前保存副本。随后运行 npm run build 和 npm test。
 - [整机](blender-view.png) · [电路](board.png) · [四站 OS](os.png) · [Pattern](pattern.png) · [移动端](bench-mobile.png)。旧版 overview、position、pe、mobile、wave 截图仅作历史参考。
 
+## DPS 调试
+
+在顶部打开「DPS 调试」，可直接运行示例或逐行单步。点击站点行切换电源路径和曲线，拖动滑块、点击压降柱或读数记录可跳至相应样点。脚本与常规芯片测试共用器件和向量算法，调试配置独立。编辑会重置进度，关闭面板不保存脚本。
+
+```python
+dps.configure(3.3, 12)  # 电压 V，默认限流 mA
+dps.limit(2, 1)         # 可选，覆盖 S2 限流
+dps.on(1)               # 线性上电，ms
+wait_us(100)
+measure()
+pattern.run(10, 15)     # 向量速率 MHz，输出负载 pF
+measure()
+dps.off()
+```
+
+PowerBench.tsx 和 power.ts 仅解释上述 Python 风格调用与 # 注释，不加载 Python 运行时，不发送硬件命令。measure() 记录当前帧，不额外推进时间。下电按瞬时复位处理。
+
+四个独立等效 RC 支路从 1.1 µF 和 0.32 Ω 起，每站电容增加基准的 1.2%，回路电阻增加 0.065 Ω。上电分 16 段用隐式欧拉法估计充电和限流，稳压及向量阶段按恒流负载分段求解。VCC 为管脚处估算电压，DPS 为采样末端输出电流，ICC 为周期平均负载电流。电容供放电使两者不同。横轴按样点等距，不代表连续时间尺度。向量柱显示设定值减去 DUT 端电压，包含欠压差额。以目标的 95% 为仿真启测门槛，未达标的站跳过本轮向量。未模拟稳压环带宽、引线电感、公共地耦合或真实芯片的上电行为。所有参数仅供演示。
+
+[电源板](dps-board.png) · [脚本控制台](dps-console.png) · [S2 欠压](dps-limit.png) · [手机视图](dps-mobile.png)

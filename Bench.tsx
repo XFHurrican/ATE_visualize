@@ -2,7 +2,7 @@ import {sites,type Net} from './model'
 import {useState,useEffect} from 'react'
 import {devices,pattern,continuity,type Config,type Device,type Mode} from './simulation'
 
-type Trace='idle'|'drive'|'sense'|'open'|'short'
+type Trace='power'|'off'|'idle'|'drive'|'sense'|'open'|'short'
 type Props={site:number,chooseSite:(id:number)=>void,route:(key:Net)=>void,config:Config,change:(value:Config)=>void,signal:(t:Trace)=>void}
 export type {Trace}
 export function Bench({config,change,signal,site,chooseSite,route}:Props){
@@ -99,4 +99,3 @@ export function Bench({config,change,signal,site,chooseSite,route}:Props){
  <div className="line actions"><button onClick={()=>update({})}>清空</button><button className="play" onClick={start}>{running?'暂停测试':complete?'重新测试':count?'继续测试':'四站运行'}</button></div>
  </section>
 }
-

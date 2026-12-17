@@ -24,9 +24,9 @@ export function continuity(fault:string) {
   })
 }
 
-export function pattern({chip,rate,load,fault}:Config) {
+export function pattern({chip,rate,load,fault}:Config,previous=0) {
   const device=devices[chip]
-  let previous=0
+
   return sequence.map((ab,i)=>{
     const expected=device.logic(+ab[0],+ab[1])
     const y=fault==='响应翻转' && i===4 ? 1-expected : expected

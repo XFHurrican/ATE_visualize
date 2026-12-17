@@ -11,7 +11,40 @@ const snap=async name=>{await wait();await p.screenshot({path:name+'.png',timeou
 await p.waitForSelector('body[data-model=blender]')
 
 const click=t=>p.getByText(t,{exact:true}).last().click()
-await snap('blender-view');await click('复位')
+await snap('blender-view');await click('DPS 调试')
+const powerRows=p.locator('.power tbody tr')
+const nextLine=async n=>{for(let i=0;i<n;i++)await click('单步')}
+for(const pin of ['A','B','Y']){
+ await p.getByLabel('PE 信号').selectOption(pin)
+ await p.waitForSelector('main[data-paths="1-'+pin+',1-VCC"]')
+}
+await click('◉ 通道追踪')
+await p.waitForSelector('main[data-tracing=false]')
+await click('◉ 通道追踪')
+await p.waitForSelector('main[data-tracing=true]')
+await nextLine(2)
+assert.equal(await powerRows.first().locator('td').nth(2).innerText(),'3.633')
+await nextLine(3)
+assert.deepEqual(await p.locator('.power tbody td:last-child').allTextContents(),Array(4).fill('11→1'))
+await snap('dps-console')
+await click('查看 DPS 板')
+await snap('dps-board')
+await click('整机')
+await click('S2 限流')
+await click('运行脚本')
+await click('暂停脚本')
+await click('继续脚本')
+await p.locator('.power .line b').getByText('下电',{exact:true}).waitFor({timeout:17000})
+await p.locator('.power .readout').last().click()
+assert.deepEqual(await p.locator('.power tbody td:last-child').allTextContents(),['11→1','跳过','11→1','11→1'])
+await powerRows.nth(1).click()
+await snap('dps-limit')
+await p.getByLabel('调试脚本',{exact:true}).fill('pattern.run(10,15)')
+await p.getByText(/第 1 行/).waitFor()
+assert(await p.getByRole('button',{name:'运行脚本'}).isDisabled())
+await click('正常上电')
+await click('关闭调试')
+await click('复位')
 for(const f of [0,50,100]){
 await p.locator('input[type=range]').press(f===0?'Home':f===100?'End':'ArrowRight')
 if(f===50){const r=await p.locator('input').boundingBox();await p.mouse.click(r.x+r.width/2,r.y+5)}
@@ -19,6 +52,7 @@ await wait()
 const data=await p.locator('main').evaluate(m=>({...m.dataset}))
 console.log(f,data)
 assert.equal(+data.coax,0)
+assert.equal(data.peGaps,data.dpsGaps)
 JSON.parse(data.gaps).forEach((n,i)=>assert(Math.abs(n-([0,1.18,0,0,1.07,0,0,1.06,0][i]*f/100))<1e-6))
 
 }
@@ -31,7 +65,8 @@ for(let i=1;i<=4;i++){
    await p.locator('.board .sites').last().getByText(net,{exact:true}).click()
    await p.waitForSelector('main[data-net="'+i+'-'+net+'"]')
    const data=await p.locator('main').evaluate(m=>({...m.dataset}))
-   assert(JSON.parse(data.gaps).every(n=>n===0))
+   assert.equal(data.paths,i+'-'+(['VCC','GND'].includes(net)?'Y':net)+','+i+'-'+(net==='GND'?'GND':'VCC'))
+   assert(JSON.parse(data.gaps).every(n=>n===0));if(net==='VCC'||net==='GND')assert(+data.power<1e-6)
    assert.equal(+data.coax,0)
  }
 }
@@ -58,7 +93,7 @@ assert.equal(await p.locator('tbody tr').nth(1).locator('td').nth(4).innerText()
 await p.locator('tbody tr').nth(4).click()
 await snap('pattern')
 await p.setViewportSize({width:390,height:844});await snap('bench-mobile')
-await click('关闭测试')
+await click('关闭测试');await click('DPS 调试');await nextLine(2);await snap('dps-mobile');await click('关闭调试')
 await p.locator('input').press('End');await wait()
 assert.equal(errors.length,0);console.log('PASS')
 }finally{await browser.close()}
