@@ -2,7 +2,7 @@
 
 在浏览器里拆开一台自动测试设备（ATE），沿着数字信号和供电线路找到被测芯片（DUT），再让四个站点同时跑测试。你可以给其中一站注入故障，对照其他三站的波形和读数，观察开路、逻辑错误和供电不足分别会发生什么。
 
-**[下载离线网页](https://raw.githubusercontent.com/XFHurrican/ATE_visualize/main/dist/index.html)** · [Blender 源模型](ATE.blend) · [负载板电路图](board.png) · [手机界面](dps-mobile.png)
+**[🚀 在线体验](https://xfhurrican.github.io/ATE_visualize/dist/)** · **[下载离线网页](https://raw.githubusercontent.com/XFHurrican/ATE_visualize/main/dist/index.html)** · [Blender 源模型](ATE.blend) · [负载板电路图](board.png) · [手机界面](dps-mobile.png)
 
 ![整机爆炸视图，青色表示 PE 数字通道，橙色表示 DPS 供电通道](blender-view.png)
 
@@ -10,7 +10,7 @@
 
 ## 快速体验
 
-下载 [dist/index.html](dist/index.html)，用支持 WebGL 2 的浏览器打开本地文件即可。模型和脚本都已内嵌，无需安装 Node.js、Python 或 Blender。如果浏览器直接显示源码，请将文件另存为 `index.html` 后打开。
+点击 [在线体验](https://xfhurrican.github.io/ATE_visualize/dist/) 即可进入模拟器。首次加载需下载约 14 MB。离线使用时，下载 [dist/index.html](dist/index.html)，用支持 WebGL 2 的浏览器打开本地文件即可。模型和脚本都已内嵌，无需安装 Node.js、Python 或 Blender。如果浏览器直接显示源码，请将文件另存为 `index.html` 后打开。
 
 1. **看装配。** 点击底部「复位」合拢整机，再拖动滑块逐层分离。拖动模型旋转，滚轮缩放，点击部件聚焦。「恢复视角」回到整机，保留当前分离度。
 2. **找通路。** 开启「通道追踪」，在图例中切换 PE 的 A、B、Y。打开「LB 电路」选择站点和网络，观察两条线路如何到达同一颗芯片。虚线表示爆炸视图拉开的接触面间隙。
