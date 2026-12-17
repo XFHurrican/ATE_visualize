@@ -25,7 +25,7 @@ for(const [id,kit] of [['32','DBV'],['86','DCK'],['00','DSF'],['02','DRL'],['08'
    await click('返回 3D')
  }
 }
-await snap('blender-view');await click('DPS 调试')
+await snap('blender-view');await click('PE 仪器卡');await snap('studio-pe');await click('↺ 恢复视角');await click('DPS 调试')
 const powerRows=p.locator('.power tbody tr')
 const nextLine=async n=>{for(let i=0;i<n;i++)await click('单步')}
 for(const pin of ['A','B','Y']){
@@ -65,6 +65,7 @@ if(f===50){const r=await p.locator('input').boundingBox();await p.mouse.click(r.
 await wait()
 const data=await p.locator('main').evaluate(m=>({...m.dataset}))
 console.log(f,data)
+if(f===100)await snap('studio-full')
 assert.equal(+data.coax,0)
 assert.equal(data.peGaps,data.dpsGaps)
 JSON.parse(data.gaps).forEach((n,i)=>assert(Math.abs(n-([0,1.18,0,0,1.07,0,0,1.06,0][i]*f/100))<1e-6))
@@ -115,7 +116,7 @@ await p.locator('tbody tr').nth(4).click()
 await snap('pattern')
 await p.setViewportSize({width:390,height:844});await snap('bench-mobile')
 await click('关闭测试');await click('DPS 调试');await nextLine(2);await snap('dps-mobile');await click('关闭调试')
-await p.locator('input').press('End');await wait()
+await p.locator('input').press('End');await snap('studio-mobile')
 // Read the actual moving gap instead of the rounded slider label.
 await click('复位')
 const motion=await p.evaluate(async()=>{

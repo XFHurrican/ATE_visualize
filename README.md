@@ -8,9 +8,13 @@
 
 > **免责声明**　本模型参照爱德万（Advantest）公开的测试机图片制作，结构、尺寸及通道配置为教学示意。页面中的 Python 风格示例仅用于说明测试流程，并非实际 ATE 测试代码。电压、电流与判定结果均为仿真值，不能用作量产测试限值。
 
+[整机完全展开](studio-full.png) · [PE 仪器卡近景](studio-pe.png) · [手机触屏布局](studio-touch.png)
+
+模型采用透视相机、棚拍环境反射、动态投影和屏幕空间环境光遮蔽。设备标牌与 PCB 丝印为演示标识，由网页渲染时添加。点击「通道追踪」可隐藏高亮，单独观察机械结构和板卡。
+
 ## 快速体验
 
-点击 [在线体验](https://xfhurrican.github.io/ATE_visualize/dist/) 即可进入模拟器。首次加载需下载约 14 MB。离线使用时，下载 [dist/index.html](dist/index.html)，用支持 WebGL 2 的浏览器打开本地文件即可。模型和脚本都已内嵌，无需安装 Node.js、Python 或 Blender。如果浏览器直接显示源码，请将文件另存为 `index.html` 后打开。
+点击 [在线体验](https://xfhurrican.github.io/ATE_visualize/dist/) 即可进入模拟器。首次加载需下载约 11 MB。离线使用时，下载 [dist/index.html](dist/index.html)，用支持 WebGL 2 的浏览器打开本地文件即可。模型和脚本都已内嵌，无需安装 Node.js、Python 或 Blender。如果浏览器直接显示源码，请将文件另存为 `index.html` 后打开。
 
 1. **看装配。** 点击底部「复位」合拢整机，再拖动滑块逐层分离。拖动模型旋转，滚轮缩放，点击部件聚焦。「恢复视角」回到整机，保留当前分离度。
 2. **找通路。** 开启「通道追踪」，在图例中切换 PE 的 A、B、Y。打开「LB 电路」选择站点和网络，观察两条线路如何到达同一颗芯片。虚线表示爆炸视图拉开的接触面间隙。
@@ -162,6 +166,7 @@ npm test
 | --- | --- |
 | 机械结构、插座引脚与负载板走线 | [build_ate.py](build_ate.py)、[sites.json](sites.json) |
 | 模型加载、同轴线与电源线形变 | [model.ts](model.ts) |
+| 棚拍照明、金属表面、遮蔽与丝印 | [studio.ts](studio.ts)、[composite.ts](composite.ts)、[markings.ts](markings.ts) |
 | 拾取、相机、爆炸动画与双色追踪 | [scene.ts](scene.ts) |
 | 四站测试与器件逻辑 | [Bench.tsx](Bench.tsx)、[simulation.ts](simulation.ts) |
 | 电源模型与脚本解释 | [PowerBench.tsx](PowerBench.tsx)、[power.ts](power.ts) |

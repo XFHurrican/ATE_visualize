@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import * as T from 'three'
+import {markings} from './markings'
+import {finishPart} from './studio'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import asset from './ate.glb?inline'
 import sites from './sites.json'
@@ -32,7 +34,7 @@ export function powerWire(f:number,i:number){
    v(lane,3.117,z-site.s*(.13+i*.072)),v(x,3.13,z-site.s*.14),v(x,3.308,z)
  ])
 }
-export function model(scene:T.Scene){
+export function model(scene:T.Scene,shadows:()=>void){
  const groups=names.map((name,i)=>{const g=new T.Group();g.name=name;g.userData.id=i;scene.add(g);return g})
  const loader=new GLTFLoader()
  const variants=new Map<Kit,T.Object3D[]>()
@@ -42,14 +44,15 @@ export function model(scene:T.Scene){
    const parts=variants.get(kit)
    if(!parts)return
    parts.forEach((node,j)=>groups[j+5].clear().add(node))
-   document.body.dataset.kit=kit
+   shadows();document.body.dataset.kit=kit
  }
  const assets={YZP:asset,DBV:dbv,DCK:dck,DRL:drl,DSF:dsf}
  Promise.all((Object.keys(assets) as Kit[]).map(async kit=>{
    const {scene:source}=await loader.loadAsync(assets[kit])
    function part(name:string,i:number){
      const node=source.getObjectByName(name)!
-     node.traverse(o=>o.userData.id=i)
+     node.traverse(o=>{o.userData.id=i;if(o instanceof T.Mesh)finishPart(o)})
+     markings(node,i,kit)
      return node
    }
    if(kit==='YZP'){
@@ -60,17 +63,17 @@ export function model(scene:T.Scene){
    variants.set(kit,['LoadBoard','Socket','DUT'].map((name,i)=>
      part(kit==='YZP'?name:name+'_'+kit,5+i)))
    if(active===kit)mount(kit)
- })).then(()=>{document.body.dataset.model='blender'})
+ })).then(()=>{shadows();document.body.dataset.model='blender'})
    .catch(e=>{console.error(e);document.body.dataset.model='error'})
  const jacket=new T.MeshStandardMaterial({color:0x101820,roughness:.41})
  const cables=Array.from({length:12},(_,i)=>{
    const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(wire(0,i)),48,.039,10,false),jacket)
-   m.userData.id=3;groups[3].add(m);return m
+   m.castShadow=m.receiveShadow=true;m.userData.id=3;groups[3].add(m);return m
  })
  const power=Array.from({length:8},(_,i)=>{
    const mesh=new T.Mesh(new T.TubeGeometry(powerWire(0,i),60,.033,9,false),
      new T.MeshStandardMaterial({color:i%2?0x192539:0xc53324,roughness:.44}))
-   mesh.userData.id=8;scene.add(mesh);return mesh
+   mesh.castShadow=mesh.receiveShadow=true;mesh.userData.id=8;scene.add(mesh);return mesh
  })
  return {groups,cables,power,mount}
 }

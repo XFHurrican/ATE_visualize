@@ -1,6 +1,7 @@
+import {composite} from './composite'
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
-import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
+import {studio} from './studio'
 import {model,v,wire,powerWire,fixtures,type Kit,port,pins,type Net} from './model'
 // Invert cubic ease-out to resume from the current separation, including a scrub.
 const durationMs=1100
@@ -28,33 +29,31 @@ function bend(tube:T.TubeGeometry,path:T.Curve<T.Vector3>){
  tube.boundingSphere=tube.boundingBox=null
 }
 export function setup(el:HTMLElement,select:(i:number)=>void,progress:(percent:number)=>void){
- const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,150)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(18,1,.1,160)
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
- renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ const smallGPU=matchMedia('(pointer:coarse)').matches
+ const maxPixels=smallGPU?1100000:3000000
  el.append(renderer.domElement)
  const controls=new OrbitControls(cam,renderer.domElement)
- controls.enableDamping=true;controls.minZoom=.45;controls.maxZoom=10
- const pm=new T.PMREMGenerator(renderer),room=new RoomEnvironment()
- scene.environment=pm.fromScene(room).texture;pm.dispose();room.dispose()
- scene.environmentIntensity=.68
- const light=new T.DirectionalLight(0xfff5ee,1.34);light.position.set(4,9,6);scene.add(light)
- const rim=new T.DirectionalLight(0x96cfff,1.35);rim.position.set(-6,6,-6);scene.add(rim)
- const {groups,cables,power,mount}=model(scene)
+ controls.enableDamping=true;controls.minDistance=2.8;controls.maxDistance=70
+ const overlay=new T.Scene(),output=composite(renderer,scene,cam,overlay)
+ const relight=studio(scene,renderer)
+ function shadows(){output.invalidate();relight()}
+ const {groups,cables,power,mount}=model(scene,shadows)
  let sites=fixtures.YZP.sites,kit:Kit="YZP"
  let site=0,net:Net='A',pe:Net='A',dps:Net='VCC'
- const grid=new T.GridHelper(50,50,0x537699,0x537699);grid.position.y=-1.28;grid.material.transparent=true;grid.material.opacity=.07;scene.add(grid)
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
  const ctx=canvas.getContext('2d')!,grad=ctx.createRadialGradient(64,64,0,64,64,64)
  grad.addColorStop(0,'white');grad.addColorStop(.2,'#ffffff88');grad.addColorStop(1,'#ffffff00');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128)
  const texture=new T.CanvasTexture(canvas)
- for(const [x,w] of [[0,13],[-8.46,5]]){
+ for(const [x,w] of [[0,15],[0,12],[-8.46,6],[-8.46,5.2],[-8.46,4.5]]){
  const shadow=new T.Mesh(new T.PlaneGeometry(w,w*.73),new T.MeshBasicMaterial({map:texture,color:0,transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.set(x,-1.27,0);scene.add(shadow)}
  function makeTrace(color:number){
- const circuit=new T.Group();scene.add(circuit)
- const core=new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true})
- const halo=new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,opacity:.21,blending:T.AdditiveBlending})
- const dash=new T.LineDashedMaterial({color,dashSize:.062,gapSize:.048,depthTest:false,transparent:true})
- const dots=Array.from({length:6},()=>{const m=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,blending:T.AdditiveBlending,color}));m.scale.setScalar(.29);m.renderOrder=5;scene.add(m);return m})
+ const circuit=new T.Group();overlay.add(circuit)
+ const core=new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,toneMapped:false})
+ const halo=new T.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,toneMapped:false,opacity:.17,blending:T.AdditiveBlending})
+ const dash=new T.LineDashedMaterial({color,dashSize:.062,gapSize:.048,toneMapped:false,depthTest:false,transparent:true})
+ const dots=Array.from({length:6},()=>{const m=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,blending:T.AdditiveBlending,color}));m.scale.setScalar(.29);m.renderOrder=5;overlay.add(m);return m})
  return {circuit,core,halo,dash,dots,route:new T.CurvePath<T.Vector3>(),tubes:[] as T.Mesh<T.TubeGeometry>[],lines:[] as T.Line[]}
  }
  const signal=makeTrace(0x28f5ff),supply=makeTrace(0xff962e)
@@ -69,7 +68,7 @@ export function setup(el:HTMLElement,select:(i:number)=>void,progress:(percent:n
    progress(percent)
  }
  function explode(value:number){
- f=value
+ f=value;shadows()
  groups[2].position.z=2*f
  groups[8].position.z=2.36*f
  power.forEach((m,i)=>bend(m.geometry,powerWire(f,i)))
@@ -138,23 +137,25 @@ export function setup(el:HTMLElement,select:(i:number)=>void,progress:(percent:n
  }
  const targets=[v(-8.46,2,0),v(0,1.8,0),v(1.3,1.75,.5),v(2,2,1.6),v(0,3.84,0),v(0,4,0),v(0,4.18,0),v(0,4.4,0),v(.06,1.75,.55)]
  const widths=[10,12,7,6,4,8,3.8,3,7]
- let w=1,h=1
+ let w=1,h=1,viewWidth=17.4
  function frame(i=-1,reset=true){
  if(reset){controls.enableDamping=false;controls.update();controls.enableDamping=true}
- focus=i;groups[1].visible=![2,3,4,8].includes(i)
+ shadows();focus=i;groups[1].visible=![2,3,4,8].includes(i)
+ const distance=reset?(i<0?32:32*widths[i]/Math.min(viewWidth,viewWidth*h/w*1.48)):cam.position.distanceTo(controls.target)
  const dir=reset?v(i===2?1.2:i===8?.38:.54,i===5?.97:.43,1):cam.position.clone().sub(controls.target)
  const {x,z}=sites[site]
  if(i===6||i===7)targets[i].set(x,i===6?4.18:4.4,z)
  if(i===4){const [a,b]=sites[site].nets[net][0];targets[i].set(a,3.84,b)}
- const target=i<0?v(-2.2,2.98,0):targets[i].clone().add(groups[i].position)
- controls.target.copy(target);cam.position.copy(target).addScaledVector(dir.normalize(),32)
- if(reset)cam.zoom=i<0?1:Math.min(16,10*w/h)/widths[i]
+ const target=i<0?v(-2.2,2.78,0):targets[i].clone().add(groups[i].position)
+ controls.target.copy(target);cam.position.copy(target).addScaledVector(dir.normalize(),distance)
+
  cam.updateProjectionMatrix();controls.update()}
  new ResizeObserver(()=>{
- w=el.clientWidth;h=el.clientHeight
+ w=Math.max(1,el.clientWidth);h=Math.max(1,el.clientHeight)
+ renderer.setPixelRatio(Math.min(devicePixelRatio,smallGPU?1.5:2,Math.sqrt(maxPixels/(w*h))))
  renderer.setSize(w,h)
- const size=Math.max(16.8,9.95*w/h)
- cam.left=-size/2;cam.right=size/2;cam.top=size*h/w/2;cam.bottom=-cam.top;frame(focus,false)
+ viewWidth=Math.max(17.4,11.17*w/h)
+ cam.aspect=w/h;cam.fov=T.MathUtils.radToDeg(2*Math.atan(viewWidth/cam.aspect/64));frame(focus,false)
  }).observe(el)
  frame()
  const ray=new T.Raycaster();let down=[0,0]
@@ -191,12 +192,12 @@ export function setup(el:HTMLElement,select:(i:number)=>void,progress:(percent:n
  const used:number[]=[]
  labels.forEach(m=>{
  const i=Number(m.dataset.i),p=targets[i].clone().add(groups[i].position).project(cam)
- m.hidden=focus>=0||cam.zoom>1.35||(f<.43&&i===6)||(f<.25&&i===5)
+ m.hidden=focus>=0||cam.position.distanceTo(controls.target)<24||(f<.43&&i===6)||(f<.25&&i===5)
  const y=(1-p.y)*h/2
  if(used.some(top=>Math.abs(y-top)<28))m.hidden=true
  if(!m.hidden)used.push(y)
  m.style.left=(p.x+1)*w/2+'px';m.style.top=(1-p.y)*h/2+'px'})
- renderer.render(scene,cam)})
+ output.render()})
  return {frame,play,scrub,channel(i:number,key:Net,signalNet:Net,next:Kit){
  if(kit!==next){kit=next;sites=fixtures[kit].sites;mount(kit)}
  site=i;net=key;pe=signalNet;dps=key==='GND'?'GND':'VCC';const s=sites[i];targets[7].set(s.x,4.4,s.z);targets[6].set(s.x,4.18,s.z);targets[4].set(s.nets[key][0][0],3.84,s.nets[key][0][1]);explode(f)},trace(on:boolean,state:string,inDebug:boolean,inVector:boolean){

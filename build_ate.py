@@ -37,6 +37,11 @@ def begin():
     mesh=bmesh.new()
 def finish(name):
     data=bpy.data.meshes.new(name)
+    mesh.normal_update()
+    # Smooth turned metal and bevels, retaining sharp machined edges.
+    for face in mesh.faces:face.smooth=True
+    for edge_item in mesh.edges:
+        edge_item.smooth=edge_item.calc_face_angle(math.pi)<.80
     mesh.to_mesh(data);mesh.free()
     for m in materials:data.materials.append(m)
     obj=bpy.data.objects.new(name,data)
@@ -98,6 +103,21 @@ for j in range(5):
     z=axis_z+(j-2)*.105
     pts=[(-6.95,.9,z),(-6.86,.59,z),(-6.54,.42,z),(-5.7,.42,z),(head_face+.01,.93,z)]
     for a,b in zip(pts,pts[1:]):link(bk,a,b,.049)
+# Access panels, latches, cable glands and lifting eyes.
+for a in [-8.77,-7.8]:
+    for u in [-.4,.4]:
+        for h in [-.75,1.18,3.05,4.77]:
+            cyl(steel,a+u,h,1.456,.031,.021,2,8)
+    for h in [1.22,3.1]:
+        box(slate,a,h,1.454,.92,.014,.008)
+    for h in [-.43,3.68]:box(edge,a+.432,h,1.475,.038,.21,.045,.012)
+for x in [-9.44,-7.51]:
+    for z in [-1.02,1.02]:
+        cyl(steel,x,5.14,z,.105,.082)
+        pts=[(x+.088*math.cos(k*math.pi/10),5.252+.106*math.sin(k*math.pi/10),z) for k in range(21)]
+        for a,b in zip(pts,pts[1:]):link(edge,a,b,.022,8)
+box(slate,-8.52,5.137,0,.84,.066,1.64,.025)
+for j in range(18):box(bk,-8.52,5.173,-.72+.083*j,.72,.01,.04)
 finish('Tower')
 begin()
 box(steel,head_face-plate/2,axis_y,axis_z,plate,1.44,1.48,.05)
@@ -134,6 +154,29 @@ for i in range(7):
     for j in range(3):cyl([gold,pcb,slate][j],x+(j-1)*.089,1.02,2.61,.023,.025,2,8)
 for j in range(14):
     for y in [.31,3.25]:box(steel,1.03+j*.19,y,0,.06,.07,5.45)
+# Recessed guide frame, captive fasteners and side service hatch.
+for y in [.255,3.298]:
+    box(steel,0,y,2.96,7.45,.11,.115,.023)
+    for j in range(13):
+        x=-3.48+j*.58
+        cyl(edge,x,y,3.023,.042,.021,2)
+        cyl(slate,x,y,3.037,.021,.009,2,6)
+for side in [-1,1]:
+    box(slate,side*4.012,1.78,.18,.016,2.4,2.52,.006)
+    box(al,side*4.029,1.78,.18,.028,2.36,2.47,.013)
+    for z in [-.93,1.27]:
+        for y in [.716,2.84]:
+            cyl(edge,side*4.052,y,z,.05,.03,0)
+            cyl(slate,side*4.07,y,z,.027,.01,0,6)
+    for j in range(4):
+        box(steel,side*4.05,.86+.045*j,.62,.012,.021,.61)
+    box(slate,side*3.59,1.78,2.87,.09,2.89,.21,.023)
+for j in range(7):
+    x=-3.39+j*.448
+    for y in [.488,3.04]:
+        cyl(edge,x,y,2.651,.03,.025,2,6)
+    box(slate,x,2.342,2.615,.294,.086,.029)
+    for n in [-1,0,1]:box(edge,x+n*.074,2.343,2.633,.031,.042,.011)
 finish('Head')
 # Four isolated output stages. Pair terminals coincide with powerWire in model.ts.
 begin()
@@ -171,7 +214,7 @@ box(al,1.29,1.75,2.72,.34,2.78,.15,.034)
 for y in [.47,3.03]:
     box(edge,1.3,y,0,.24,.106,5.34,.027)
     cyl(slate,1.3,y,2.81,.055,.06,2,6)
-for i in range(7):
+for i in range(10):
     for j in range(6):
         z=2.31-i*.49;y=.78+j*.39
         if (j in [2,3] and i in [1,2,3]) or (i in [4,5] and j in [1,2,3,4]):continue
@@ -185,6 +228,17 @@ for i in range(12):
     cyl(gold,1.49,y,.36,.055,.22,0)
     cyl(edge,1.59,y,.36,.046,.046,0)
     box(cu,1.366,y,1.25,.013,.017,1.77)
+for j in range(3):
+    z=-1.32-j*.477
+    for k in range(6):
+        y=.77+.389*k
+        for q in range(3):
+            box(edge,1.458,y-.056+q*.056,z,.01,.012,.15)
+for y in [.59,2.9]:
+    for j in range(46):
+        z=2.47-.105*j
+        cyl(gold,1.365,y,z,.019,.014,0,8)
+        cyl(bk,1.374,y,z,.009,.01,0,8)
 finish('PE')
 
 # (local X, outward Z) routes from dedicated pogo contacts to socket lands.
