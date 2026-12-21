@@ -27,12 +27,12 @@ export function continuity(fault:string) {
   })
 }
 
-export function pattern({chip,rate,load,fault}:Config,previous=0) {
+export function pattern({chip,rate,load,fault}:Config,previous=0,inputs=sequence,offset=0) {
   const device=devices[chip]
 
-  return sequence.map((ab,i)=>{
+  return inputs.map((ab,i)=>{
     const expected=device.logic(+ab[0],+ab[1])
-    const y=fault==='响应翻转' && i===4 ? 1-expected : expected
+    const y=fault==='响应翻转' && offset+i===4 ? 1-expected : expected
     // Allocate half of internal switching energy to each edge.
     // Load charge comes from VCC only on a rising output.
     const cap=previous===y?0:device.cpd/2+(y?load:0)
@@ -43,3 +43,4 @@ export function pattern({chip,rate,load,fault}:Config,previous=0) {
     return {ab,expected,y,voltage,current,result:pass?'PASS':'FAIL'}
   })
 }
+

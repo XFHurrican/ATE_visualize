@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node verify.mjs",
+    "test": "node verify-kits.mjs && node verify-programs.mjs && node verify-lab.mjs && node verify.mjs",
     "build": "tsc --noEmit && vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "prebuild": "node manual.mjs"
   },
   "keywords": [],
   "author": "",

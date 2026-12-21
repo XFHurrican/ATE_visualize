@@ -1,0 +1,122 @@
+{
+  "programs": [
+    "ate.relay.power(\"VDD50\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\ncurrent = ate.dps.measure_i(\"VDD50\", range_a=0.025,\n                            samples=128, wait_ms=2)\nfor site in ate.sites.active():\n    print(site, current[site][\"VDD50\"] * 1000, \"mA\")\n\nverdict = ate.limits.apply(\"ICC_VDD50_Limit\", current,\n                           unit=\"A\", pin=\"VDD50\")",
+    "ate.relay.power(\"VDD50\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=0, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.digital.dc(\"OPENSHORT_TEST_0V_0V_0V_0V\", wait_ms=20)\nate.digital.level(\"openshort_lvl_ALL_PIN\", wait_ms=2)\nate.relay.cbit(\"UR_4\", on=True, wait_ms=4)\nfor group in (\"EVEN_PIN\", \"ODD_PIN\"):\n    ate.relay.pin(group, on=True, wait_ms=2)\n    try:\n        v = ate.ppmu.fimv(group, force_a=-100e-6,\n                          clamp_v=(-2, 2), range_a=500e-6,\n                          samples=4, wait_ms=4)\n        ate.limits.apply(group, v, unit=\"V\")\n    finally:\n        ate.ppmu.fimv(group, force_a=0, clamp_v=(-2, 2),\n                      range_a=500e-6, samples=4, wait_ms=2)\n        ate.relay.pin(group, on=False, wait_ms=2)\nate.relay.cbit(\"UR_4\", on=False, wait_ms=4)",
+    "ate.relay.power(\"VDD50\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=0, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=2)\nfor pins in (\"ALL_PIN\", \"PD3\"):\n    ate.relay.pin(pins, on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.digital.dc(\"ICC_TEST_0V_5V_1P5V_3P5V\", wait_ms=20)\nate.digital.level(\"ALL_PIN_lvl_unload\", wait_ms=20)\nate.digital.ac(\"TIMING\", wait_ms=3)\nate.digital.timing(\"TS_ICC\", wait_ms=2)\nate.digital.drive(\"PD3\", state=\"low\")\nate.wait_ms(10)\ncurrent = ate.dps.measure_i(\"VDD50\", range_a=0.025,\n                            samples=128, wait_ms=2)\nfor site in ate.sites.active():\n    print(site, current[site][\"VDD50\"] * 1000, \"mA\")\n\nverdict = ate.limits.apply(\"ICC_VDD50_Limit\", current,\n                           unit=\"A\", pin=\"VDD50\")\n\nate.relay.power(\"VIN\", on=True, wait_ms=2)\nate.dps.force_v(\"VIN\", force_v=7.5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\ni = ate.dps.measure_i(\"VIN\", range_a=0.0025,\n                      samples=128, wait_ms=2)\nate.limits.apply(\"ICC_VIN\", i, unit=\"A\", pin=\"VIN\")",
+    "ate.relay.power(\"VIN\", on=True, wait_ms=2)\nate.dps.force_v(\"VIN\", force_v=7.5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.relay.power(\"VDD50,VDD15\", on=True, wait_ms=5)\nfor pin, delay in ((\"VDD50\", 100), (\"VDD15\", 80)):\n    v = ate.dcvi.fimv(pin, force_a=0, clamp_v=(-2, 6),\n                      range_a=0.025, samples=32, wait_ms=delay)\n    ate.limits.apply(pin + \"_Limit\", v, unit=\"V\")\n    if pin == \"VDD50\":\n        ate.wait_ms(50)",
+    "ate.relay.power(\"VDD50\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=3.6, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.relay.power(\"VDD15\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD15\", force_v=1.5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.relay.pin(\"MODE_PIN\", on=True, wait_ms=2)\nate.digital.dc(\"RCH_TEST_0V_3P6V_1V_2P3V\", wait_ms=3)\nate.digital.level(\"MODE_PIN_PB0_PB4_RCH_lvl\", wait_ms=3)\nate.digital.ac(\"TIMING\", wait_ms=3)\nate.digital.timing(\"TS1_MODE_PIN_PB0_PB4_1000ns_900ns\", wait_ms=3)\nfor name in (\"mode_flash_bistX\", \"mode_other\"):\n    status = ate.digital.run(name)\n    ate.limits.apply(name, status, unit=\"bool\")\nfor pattern, test in ((\"mode_rchtrim00\", \"PB0_freq\"),\n                      (\"mode_rchtrim11\", \"PB0_freq2\")):\n    passed = ate.digital.run(pattern)\n    ate.limits.apply(pattern, passed, unit=\"bool\")\n    if not ate.sites.active():\n        break\n    if test == \"PB0_freq\":\n        ate.digital.drive(\"PB0\", state=\"hiz\")\n    f = ate.counter.frequency(\"PB0\", gate_ms=1,\n                              edge=\"rise\", source=\"VOL\")\n    ate.limits.apply(test, f, unit=\"Hz\")",
+    "ate.relay.power(\"VDD50\", on=True, wait_ms=2)\nate.dps.force_v(\"VDD50\", force_v=5, range_a=0.5,\n                clamp_a=(-0.1, 0.1), wait_ms=5)\nate.relay.pin(\"PC0,PC1\", on=True, wait_ms=2)\nate.ppmu.fv(\"PC1\", force_v=0, clamp_a=(-0.05, 0.05),\n            range_a=0.05, wait_ms=2)\nfor name in (\"adjmode\", \"ADC_ENTER\"):\n    status = ate.digital.run(name)\n    ate.limits.apply(name, status, unit=\"bool\")\nok = ate.digital.run(\"ADC\")\nate.limits.apply(\"ADC\", ok, unit=\"bool\")\nif ate.sites.active():\n    bits = ate.digital.capture(\"PC0\")\n    for site in ate.sites.active():\n        print(site, bits[site][\"PC0\"])\n    offset = ate.digital.decode(bits, pin=\"PC0\")\n    ate.limits.apply(\"ADC_offset\", offset, unit=\"code\")"
+  ],
+  "signatures": [
+    [
+      "digital.decode(bits, *, pin) → Readings",
+      "教学扩展 · ADC_TEST.cpp 位权累加",
+      "按低位在前解码捕获位，返回无量纲码值 code。"
+    ],
+    [
+      "sites.active() → tuple[int, ...]",
+      "TheSoft.Sites().Active().GetSites()",
+      "返回当前活动站快照。空元组表示没有可执行的站。"
+    ],
+    [
+      "relay.pin(pins, *, on, wait_ms)",
+      "PIN_RELAY_ON / PIN_RELAY_OFF",
+      "数字引脚继电器。on 取 True 或 False，切换后等待。"
+    ],
+    [
+      "relay.power(pins, *, on, wait_ms)",
+      "PM128PIN_RELAY_ON / PM128PIN_RELAY_OFF",
+      "电源路径继电器。接通后仍需配置源。"
+    ],
+    [
+      "relay.cbit(name, *, on, wait_ms)",
+      "SET_CBIT_ON / SET_CBIT_OFF",
+      "切换负载板控制位，如 UR_4。"
+    ],
+    [
+      "wait_ms(duration)",
+      "TheInst.Wait",
+      "额外等待非负毫秒数，不改变源设置。"
+    ],
+    [
+      "dps.force_v(pins, *, force_v, range_a, clamp_a, wait_ms)",
+      "FORCE_V_DPS_PM128",
+      "电源恒压。force_v 为电压值，或按引脚、站号嵌套的电压映射。后者对应 C++ 重载，与读数索引顺序相反。"
+    ],
+    [
+      "dps.measure_i(pins, *, range_a, samples, wait_ms) → Readings",
+      "MEAS_I_DPS_PM128",
+      "在已有激励下测电流，返回 A。"
+    ],
+    [
+      "dps.measure_v(pins, *, samples, wait_ms) → Readings",
+      "MEAS_V_DPS_PM128",
+      "读取电源端电压，返回 V。"
+    ],
+    [
+      "dcvi.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings",
+      "DCVI_FIMV_PM128",
+      "电源通道强制电流并测电压，返回 V。"
+    ],
+    [
+      "ppmu.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings",
+      "PPMU_FIMV",
+      "引脚通道强制电流并测电压，返回 V。支持带符号电流。"
+    ],
+    [
+      "ppmu.fv(pins, *, force_v, clamp_a, range_a, wait_ms)",
+      "PPMU_FV",
+      "给引脚施加电压，如 ADC 激励 PC1，不回读。"
+    ],
+    [
+      "ppmu.fnmv(pins, *, clamp_v, samples, wait_ms) → Readings",
+      "PPMU_FNMV",
+      "不施加激励，测量引脚电压，返回 V。"
+    ],
+    [
+      "digital.dc(name, *, wait_ms)",
+      "SET_DC",
+      "选用工程 DC 参数集。"
+    ],
+    [
+      "digital.level(name, *, wait_ms)",
+      "SET_LEVELN",
+      "应用电平资源，包含引脚状态。"
+    ],
+    [
+      "digital.ac(name, *, wait_ms)",
+      "SET_AC",
+      "选用 AC 参数集。"
+    ],
+    [
+      "digital.timing(name, *, wait_ms)",
+      "SET_TIMING",
+      "应用命名时序资源。"
+    ],
+    [
+      "digital.drive(pins, *, state)",
+      "TheInst.Digital().Level().Pins().ControlFixLevel",
+      "固定驱动状态，示例支持 low、hiz。"
+    ],
+    [
+      "digital.run(pattern) → BySite",
+      "Pattern().Start / PatEng().GetPassFail",
+      "在已配置电平和时序后启动向量，等完成再返回各站布尔值。"
+    ],
+    [
+      "digital.capture(pins) → dict[int, dict[str, tuple[int, ...]]]",
+      "PatEng().Pins().GetCaptureData / Convert2Map / BitSequence2vector",
+      "读取最近一次已配置捕获的向量数据，在启动下一向量前调用。"
+    ],
+    [
+      "counter.frequency(pins, *, gate_ms, edge, source) → Readings",
+      "FrequencyCounter",
+      "固定计数窗口，返回 Hz。这里仅定义原例使用的 rise 上升沿和 VOL 阈值。"
+    ],
+    [
+      "limits.apply(name, results, *, unit, pin=None) → BySite",
+      "TheSoft.Flow().TestLimit / SetTestName / SetJudgePin / SetForceType / SetResults / Apply",
+      "按已加载的限值表判定。results 接受 Readings 或 BySite。unit 取 A、V、Hz 、bool 或 code，自动转换到表单位，布尔值转 1 或 0。pin 指定单脚，否则逐脚判定后按站取逻辑与。"
+    ]
+  ]
+}

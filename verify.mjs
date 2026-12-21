@@ -11,6 +11,7 @@ const snap=async name=>{await wait();await p.screenshot({path:name+'.png',timeou
 await p.waitForSelector('body[data-model=blender]')
 
 const click=t=>p.getByText(t,{exact:true}).last().click()
+await click('关闭测试')
 const kitSelect=p.getByLabel('测试套件',{exact:true})
 for(const [id,kit] of [['32','DBV'],['86','DCK'],['00','DSF'],['02','DRL'],['08','YZP']]){
  await kitSelect.selectOption('SN74LVC1G'+id)
@@ -25,9 +26,7 @@ for(const [id,kit] of [['32','DBV'],['86','DCK'],['00','DSF'],['02','DRL'],['08'
    await click('返回 3D')
  }
 }
-await snap('blender-view');await click('PE 仪器卡');await snap('studio-pe');await click('↺ 恢复视角');await click('DPS 调试')
-const powerRows=p.locator('.power tbody tr')
-const nextLine=async n=>{for(let i=0;i<n;i++)await click('单步')}
+await snap('blender-view');await click('PE 仪器卡');await snap('studio-pe');await click('↺ 恢复视角')
 for(const pin of ['A','B','Y']){
  await p.getByLabel('PE 信号').selectOption(pin)
  await p.waitForSelector('main[data-paths="1-'+pin+',1-VCC"]')
@@ -36,28 +35,6 @@ await click('◉ 通道追踪')
 await p.waitForSelector('main[data-tracing=false]')
 await click('◉ 通道追踪')
 await p.waitForSelector('main[data-tracing=true]')
-await nextLine(2)
-assert.equal(await powerRows.first().locator('td').nth(2).innerText(),'3.633')
-await nextLine(3)
-assert.deepEqual(await p.locator('.power tbody td:last-child').allTextContents(),Array(4).fill('11→1'))
-await snap('dps-console')
-await click('查看 DPS 板')
-await snap('dps-board')
-await click('整机')
-await click('S2 限流')
-await click('运行脚本')
-await click('暂停脚本')
-await click('继续脚本')
-await p.locator('.power .line b').getByText('下电',{exact:true}).waitFor({timeout:17000})
-await p.locator('.power .readout').last().click()
-assert.deepEqual(await p.locator('.power tbody td:last-child').allTextContents(),['11→1','跳过','11→1','11→1'])
-await powerRows.nth(1).click()
-await snap('dps-limit')
-await p.getByLabel('调试脚本',{exact:true}).fill('pattern.run(10,15)')
-await p.getByText(/第 1 行/).waitFor()
-assert(await p.getByRole('button',{name:'运行脚本'}).isDisabled())
-await click('正常上电')
-await click('关闭调试')
 await click('复位')
 for(const f of [0,50,100]){
 await p.locator('input[type=range]').press(f===0?'Home':f===100?'End':'ArrowRight')
@@ -86,36 +63,21 @@ for(let i=1;i<=4;i++){
  }
 }
 await p.locator('.board .sites').first().getByText('S3').click();await p.locator('.board button').getByText('VCC').click();await snap('board');await click('返回 3D');await click('芯片测试');await p.locator('.bench .sites button').first().click()
-const select=(label,value)=>p.getByLabel(label).selectOption(value)
-const verdict=async result=>p.locator('.bench .line:first-child b').getByText(result,{exact:true}).waitFor({timeout:15000})
-const test=async result=>{await click('四站运行');await verdict(result)}
-await test('PASS')
-for(const f of ['开路','短路']){
- await select('故障注入',f);await test('FAIL')
- assert.equal(await p.locator('tbody tr').nth(1).locator('td').last().innerText(),f)
- assert.deepEqual(await p.locator('.sites b').allTextContents(),['FAIL','PASS','PASS','PASS']);if(f==='开路') await snap('os')
-}
 await click('Pattern 功能')
-await click('四站运行');await click('暂停测试');await click('继续测试');await verdict('PASS')
-const icc=()=>p.locator('tbody tr').nth(2).locator('td').nth(4).innerText()
-assert.equal(await icc(),'0.927')
-for(const [id,expected] of [['86','01010010'],['00','11011010'],['02','10001000']]){
+await click('仅选当前')
+for(const [id,expected] of [['08','00100101'],['86','01010010'],['00','11011010'],['02','10001000'],['32','01110111']]){
  await kitSelect.selectOption('SN74LVC1G'+id)
- assert.equal(await p.getByLabel('芯片型号').inputValue(),'SN74LVC1G'+id)
- await test('PASS')
- const bits=await p.locator('tbody tr td:nth-child(3)').allTextContents()
- assert.equal(bits.map(s=>s.split('/')[1].trim()).join(''),expected)
+ await click('Pattern 功能')
+ await click('仅选当前')
+ await click('四站运行')
+ const cell=p.locator('[data-item="Pattern"] .good').first()
+ await cell.waitFor({timeout:10000})
+ const bits=(await cell.getAttribute('title')).split('\n').map(s=>s.split(' → ')[1][0]).join('')
+ assert.equal(bits,expected)
 }
-await select('芯片型号','SN74LVC1G32')
-await test('PASS')
-assert.equal(await icc(),'0.003')
-await select('向量速率','20');await select('输出负载','30')
-await select('故障注入','响应翻转');await test('FAIL')
-assert.equal(await p.locator('tbody tr').nth(1).locator('td').nth(4).innerText(),'2.676')
-await p.locator('tbody tr').nth(4).click()
 await snap('pattern')
 await p.setViewportSize({width:390,height:844});await snap('bench-mobile')
-await click('关闭测试');await click('DPS 调试');await nextLine(2);await snap('dps-mobile');await click('关闭调试')
+await click('关闭测试')
 await p.locator('input').press('End');await snap('studio-mobile')
 // Read the actual moving gap instead of the rounded slider label.
 await click('复位')

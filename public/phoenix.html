@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ATE Python API 手册 · 四站与 Phoenix 16 站</title>
+<style>
+*{box-sizing:border-box}body{overflow-wrap:anywhere;margin:0;background:#f4f7fa;color:#203449;font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1160px;margin:auto;display:grid;grid-template-columns:215px minmax(0,1fr);gap:36px;padding:30px 20px}nav{position:sticky;top:24px;align-self:start}a{color:#066c6b;text-decoration:none}nav a{display:block;padding:6px 0}header,pre{background:#102941;color:#edf6ff;border-radius:12px;padding:22px}header b,pre{color:#97efe2}h1,h2,h3{line-height:1.35}h1{font-size:30px}h2{margin-top:42px}h3{margin-top:30px}code,pre{font:14px/1.7 Consolas,monospace;overflow-wrap:anywhere}code{color:#00665e;font-weight:bold}pre{white-space:pre-wrap}article{border-top:1px solid #ccd9e4;padding:14px 0}small{display:block;color:#50677b;overflow-wrap:anywhere}input{width:100%;font:inherit;padding:9px;border:1px solid #aabbcc;border-radius:6px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #ccd9e4;overflow-wrap:anywhere}th{background:#dfebf2}aside{border-left:4px solid #da932d;padding:12px 16px;background:#fff6e6}section{scroll-margin-top:20px}
+@media(max-width:760px){main{display:block;padding:15px}input{min-width:0}pre{font-size:13px}nav{position:static;margin-bottom:15px}nav a{display:inline-block;margin-right:12px}h1{font-size:24px}pre{padding:14px}td,th{padding:5px}table{table-layout:fixed}}
+@media print{nav,input{display:none}main{display:block}article,pre,tr{break-inside:avoid}pre,header{color:black;background:white;border:1px solid #bbb}article[hidden]{display:block}}
+
+#four details{border-top:1px solid #cddde5;padding:12px 0}
+#four summary{cursor:pointer;font-weight:600}
+#four td:first-child{width:19%}
+#four td:nth-child(2){width:21%}
+#four pre{padding:13px}
+#four .signature{background:#e7f4f4;color:#075864}
+#four{margin-bottom:60px}
+nav{max-height:95vh;overflow:auto}
+@media(max-width:760px){#four th:first-child{width:22%}#four th:nth-child(2){width:22%}}
+</style>
+<main><nav><b>芯片测试 / 四站</b><a href="#four">四站 API 手册</a><a href="#scripts">完整测试程序</a><hr><b>PHOENIX / 16 站</b>
+<a href="#intro">01　一次测量如何判定</a><a href="#api">02　查接口与 C++ 原名</a><a href="#os">03　开短路 · OS</a><a href="#icc">04　供电电流 · ICC</a><a href="#ldo">05　稳压输出 · LDO</a><a href="#rch">06　数字向量与测频</a><a href="#adc">07　ADC 捕获</a><a href="#limits">08　限值与异常</a><a href="#source">09　源码索引</a>
+<hr><a href="index.html#lab-0">打开 16 站示例 ↗</a></nav>
+<div><section id="four">
+<header><b>ATE　/　4 SITE</b><h1>四站 Python API 手册</h1>17 个 ate 接口 · print 调试输出 · 10 个完整程序</header>
+<p>四站程序使用受限 Python 语法。签名中 * 前按位置传参，* 后必须写参数名，不要输入星号。除 print 外列出的参数都必填。</p><p>测量快照按 result[站号]["引脚"] 读取，站号为 1～4。原始单位为 A、V、s 或无量纲分数。判限用完整快照，打印单值先索引。BySite 表示按站号读取的布尔结果。</p><p>参数测试指 IIH、IIL、VOH、VOL、ICC、动态 ICC、tPD 和 AI。它们与 OS、Pattern 使用不同的可用接口。等待和采样数只校验范围，不产生真实延时或噪声。</p><p>下面的示例是调用片段。变量和前置步骤见对应测试项的默认程序。越限记 FAIL，脚本错误停止当前项并标出行号。教学模型不连接硬件。</p>
+<input type="search" id="lookup" aria-label="搜索四站接口" placeholder="搜索接口、参数、单位或测试项">
+<p id="hits"></p><details class="entry">
+ <summary><code>ate.sites.active</code>　取运行站号</summary>
+ <pre class="signature">ate.sites.active()</pre>
+ <p>默认使用　全部测试项 · 可选调试调用</p>
+ <p>无参数</p>
+ <p><b>返回值</b>　整数序列 (1, 2, 3, 4)。</p>
+ <p>返回四个运行站。卡片中选中 S2 只切换观察站。四站模式下 FAIL 不会移除站点。</p>
+ <b>调用片段</b><pre class="example"># ICC 测流后
+for site in ate.sites.active():
+    print(site, icc[site]["VCC"] * 1e6, "uA")</pre>
+ 
+</details><details class="entry">
+ <summary><code>print</code>　输出调试值</summary>
+ <pre class="signature">print(*values)</pre>
+ <p>默认使用　全部测试项 · 可选调试调用</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>values</code></td><td>可变位置参数</td><td>零个或多个数字、字符串或布尔值。不能直接输出整张结果表或元组。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>按站号循环时写入当前站日志，循环外广播。打开预览结果下的执行记录查看。OS 和 Pattern 每条最多显示 300 字符，参数测试 400 字符。</p>
+ <b>调用片段</b><pre class="example"># OS 在 FIMV 后、判定前
+for site in ate.sites.active():
+    print("Site", site, pin, v[site][pin], "V")</pre>
+ 
+</details><details class="entry">
+ <summary><code>ate.relay.power</code>　切换电源继电器</summary>
+ <pre class="signature">ate.relay.power(pin, *, on, wait_ms)</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pin</code></td><td>字符串</td><td>电源通道，固定为 "VCC"。</td></tr><tr><td><code>on</code></td><td>布尔</td><td>True 接通，False 断开。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>接通只建立路径，需再设压。断开前停止向量、归零 VCC。模板把释放步骤放在 finally 中。</p>
+ <b>调用片段</b><pre class="example">ate.relay.power("VCC", on=True, wait_ms=2)</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.relay.pin</code>　切换信号继电器</summary>
+ <pre class="signature">ate.relay.pin(pins, *, on, wait_ms)</pre>
+ <p>默认使用　OS 开短路 · IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pins</code></td><td>字符串</td><td>OS 每次仅一个 A、B 或 Y。参数测试也接受 "A,B,Y" 列表。</td></tr><tr><td><code>on</code></td><td>布尔</td><td>True 接通，False 断开。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>测量前接通。参数测试断开前先停止向量并释放相应 PPMU，断开会清除数字驱动状态。</p>
+ <b>调用片段</b><pre class="example"># OS 单脚
+ate.relay.pin("A", on=True, wait_ms=2)
+# 参数测试可合并
+ate.relay.pin("A,B,Y", on=True, wait_ms=2)</pre>
+ <a href="#demo-OS">OS 开短路 ↓</a>　<a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.dps.force_v</code>　DPS 恒压与限流</summary>
+ <pre class="signature">ate.dps.force_v(pin, *, force_v, range_a, clamp_a, wait_ms)</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pin</code></td><td>字符串</td><td>电源通道，固定为 "VCC"。</td></tr><tr><td><code>force_v</code></td><td>数值 · V</td><td>设定电压 0～5。0 用于归零。</td></tr><tr><td><code>range_a</code></td><td>数值 · A</td><td>电流量程，0 &lt; range_a ≤ 1.2。强制电流的绝对值和电流钳位幅值不能超过所选量程。</td></tr><tr><td><code>clamp_a</code></td><td>二元组 · A</td><td>(下限, 上限)，−1.2 ≤ 下限 ≤ 0 &lt; 上限 ≤ 1.2。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　None。更新电源电压和电流上限。</p>
+ <p>先接通电源。正钳位用于供电限流检查，负钳位只校验。量程与钳位均不同于产品合格窗口。</p>
+ <b>调用片段</b><pre class="example">ate.dps.force_v("VCC", force_v=3.3, range_a=0.1,
+                clamp_a=(-0.05, 0.05), wait_ms=5)</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.dps.measure_i</code>　DPS 静态或动态测流</summary>
+ <pre class="signature">ate.dps.measure_i(pin, *, range_a, samples, wait_ms)</pre>
+ <p>默认使用　ICC 静态电流 · ICC 动态电流 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pin</code></td><td>字符串</td><td>电源通道，固定为 "VCC"。</td></tr><tr><td><code>range_a</code></td><td>数值 · A</td><td>电流量程，0 &lt; range_a ≤ 1.2。强制电流的绝对值和电流钳位幅值不能超过所选量程。</td></tr><tr><td><code>samples</code></td><td>整数 · 次</td><td>采样数 1～4096。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　电流快照，单位 A。i[1]["VCC"] 为 S1 电流。</p>
+ <p>正压供电、释放 PPMU。静态测量要求 A、B 已固定。动态 ICC 必须在 start 与 stop 之间采集，按循环翻转、负载和频率计算平均电流。供电限流或超量程会使判定失败。</p>
+ <b>调用片段</b><pre class="example"># 静态 ICC，S1 与门默认约 3.03 µA
+i = ate.dps.measure_i("VCC", range_a=25e-6,
+                      samples=128, wait_ms=2)
+ate.limits.apply("ICC", i, unit="uA", low=0, high=10)</pre>
+ <a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.wait_ms</code>　等待稳定</summary>
+ <pre class="signature">ate.wait_ms(duration)</pre>
+ <p>默认使用　VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>duration</code></td><td>数值 · ms</td><td>等待时间 0～10000，按位置传入。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>记录独立等待步骤，不改变通道设置，也不阻塞网页。</p>
+ <b>调用片段</b><pre class="example">ate.wait_ms(2)</pre>
+ <a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.digital.drive</code>　固定电平或高阻</summary>
+ <pre class="signature">ate.digital.drive(pins, *, state)</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pins</code></td><td>字符串</td><td>A、B、Y 单脚或逗号分隔的列表，例如 "A,B"。</td></tr><tr><td><code>state</code></td><td>字符串</td><td>"high" 为高，"low" 为低，"hiz" 为高阻。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>先停止向量。高低驱动仅限已上电、接通且未被 PPMU 占用的 A、B。Y 只允许高阻。高阻不等于断开继电器。</p>
+ <b>调用片段</b><pre class="example"># 与门产生高输出
+ate.digital.drive("A,B", state="high")
+ate.digital.drive("Y", state="hiz")</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.ppmu.fvmi</code>　输入漏电 · 强制电压测电流</summary>
+ <pre class="signature">ate.ppmu.fvmi(pin, *, force_v, clamp_a, range_a, samples, wait_ms)</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pin</code></td><td>字符串</td><td>单个输入 "A" 或 "B"。</td></tr><tr><td><code>force_v</code></td><td>数值 · V</td><td>0～当前 VCC。IIH 一般取 VCC，IIL 取 0。</td></tr><tr><td><code>clamp_a</code></td><td>二元组 · A</td><td>(下限, 上限)，−1.2 ≤ 下限 ≤ 0 &lt; 上限 ≤ 1.2。</td></tr><tr><td><code>range_a</code></td><td>数值 · A</td><td>电流量程，0 &lt; range_a ≤ 1.2。强制电流的绝对值和电流钳位幅值不能超过所选量程。</td></tr><tr><td><code>samples</code></td><td>整数 · 次</td><td>采样数 1～4096。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　漏电流快照，单位 A。负值表示电流流出器件。</p>
+ <p>接通信号，待测脚置高阻，另一输入固定。测后释放 PPMU 再换脚。钳位会将读数限制在边界并标记失败。</p>
+ <b>调用片段</b><pre class="example">ate.digital.drive("B", state="low")
+ate.digital.drive("A", state="hiz")
+i = ate.ppmu.fvmi("A", force_v=3.3,
+                  clamp_a=(-20e-6, 20e-6),
+                  range_a=50e-6, samples=32, wait_ms=4)
+ate.ppmu.release("A")</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.ppmu.fimv</code>　强制电流测电压</summary>
+ <pre class="signature">ate.ppmu.fimv(pin, *, force_a, clamp_v, range_a, samples, wait_ms)</pre>
+ <p>默认使用　OS 开短路 · VOH 输出高电平 · VOL 输出低电平 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pin</code></td><td>字符串</td><td>OS 可选单脚 A、B、Y。参数测试只测输出 "Y"。</td></tr><tr><td><code>force_a</code></td><td>数值 · A</td><td>OS 为 −0.001～0。带载测量为 ±range_a 内，负值吸电流，正值注入电流。</td></tr><tr><td><code>clamp_v</code></td><td>二元组 · V</td><td>OS 为 −10 ≤ 下限 &lt; 0 ≤ 上限 ≤ 10。带载为 −10 ≤ 下限 ≤ 0 &lt; 上限 ≤ 10。</td></tr><tr><td><code>range_a</code></td><td>数值 · A</td><td>电流量程，0 &lt; range_a ≤ 1.2。强制电流的绝对值和电流钳位幅值不能超过所选量程。</td></tr><tr><td><code>samples</code></td><td>整数 · 次</td><td>采样数 1～4096。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　电压快照，单位 V。v[1]["Y"] 为 S1 输出电压。</p>
+ <p>OS 先接通单脚，每次读数必须先按同一引脚判限再测下一脚。带载测试需正压供电、固定 A/B、Y 高阻，测后释放 PPMU。带载钳位记失败，OS 对钳位后的读数进行窗口判定。</p>
+ <b>调用片段</b><pre class="example"># OS，已接通 A
+v = ate.ppmu.fimv("A", force_a=-100e-6,
+                  clamp_v=(-1.5, 1.5),
+                  range_a=500e-6, samples=4, wait_ms=4)
+ate.limits.apply("A", v, unit="V", low=-0.9, high=-0.2)
+
+# VOH，已驱动高输出
+v = ate.ppmu.fimv("Y", force_a=-4e-3,
+                  clamp_v=(-0.3, 3.6),
+                  range_a=0.01, samples=32, wait_ms=2)
+ate.ppmu.release("Y")</pre>
+ <a href="#demo-OS">OS 开短路 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.ppmu.release</code>　释放 PPMU</summary>
+ <pre class="signature">ate.ppmu.release(pins)</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>pins</code></td><td>字符串</td><td>A、B、Y 单脚或逗号分隔的列表，例如 "A,B"。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>终止指定引脚的模拟强制，保留测量快照与继电器连接。重复释放允许。OS 用单脚 relay.pin 断开。</p>
+ <b>调用片段</b><pre class="example">ate.ppmu.release("A,B,Y")</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.digital.run</code>　Pattern 功能测试与逐位判定</summary>
+ <pre class="signature">ate.digital.run(vectors, *, low_v, high_v)</pre>
+ <p>默认使用　Pattern 功能</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>vectors</code></td><td>字符串元组</td><td>每个元素为 AB 两位二进制字符串。每轮累计 1～32 个向量，单项可用 ("01",)。</td></tr><tr><td><code>low_v</code></td><td>数值 · V</td><td>逻辑低的合格上限，0～3.3。</td></tr><tr><td><code>high_v</code></td><td>数值 · V</td><td>逻辑高的合格下限，0～3.3，严格大于 low_v。</td></tr></table>
+ <p><b>返回值</b>　BySite。每站本次全部向量都合格才返回 True。</p>
+ <p>按芯片真值表计算 Y，预期低时测值 ≤ low_v，预期高时测值 ≥ high_v。自带判定，无需 limits.apply。与参数测试中的循环 start 不同。</p>
+ <b>调用片段</b><pre class="example">ok = ate.digital.run(("00", "01", "10", "11"),
+                     low_v=0.8, high_v=2.3)
+print("S1", ok[1])</pre>
+ <a href="#demo-Pattern">Pattern 功能 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.digital.timing</code>　配置时序与负载</summary>
+ <pre class="signature">ate.digital.timing(*, rate_mhz, load_pf)</pre>
+ <p>默认使用　ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>rate_mhz</code></td><td>数值 · MHz</td><td>向量速率 0.01～100。周期为 1000 / rate_mhz ns。</td></tr><tr><td><code>load_pf</code></td><td>数值 · pF</td><td>等效输出负载电容 0～200。</td></tr></table>
+ <p><b>返回值</b>　None。</p>
+ <p>仅可在向量停止时配置。负载影响动态电流与传播延迟，速率影响动态电流和计数窗口。</p>
+ <b>调用片段</b><pre class="example">ate.digital.timing(rate_mhz=10, load_pf=15)</pre>
+ <a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.digital.start</code>　开始循环向量</summary>
+ <pre class="signature">ate.digital.start(vectors)</pre>
+ <p>默认使用　ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>vectors</code></td><td>字符串元组</td><td>2～32 个 AB 输入，元素取 "00"、"01"、"10" 或 "11"。末项到首项也算一次转换。</td></tr></table>
+ <p><b>返回值</b>　None。保持循环状态，直至 stop。</p>
+ <p>先设时序、正压供电、接通 A/B/Y，释放 PPMU，取消固定驱动。对与门固定 B=1，A 翻转可触发 Y 翻转。</p>
+ <b>调用片段</b><pre class="example">ate.digital.timing(rate_mhz=10, load_pf=15)
+ate.digital.start(("01", "11"))</pre>
+ <a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.digital.stop</code>　停止循环向量</summary>
+ <pre class="signature">ate.digital.stop()</pre>
+ <p>默认使用　IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <p>无参数</p>
+ <p><b>返回值</b>　None。</p>
+ <p>清空循环序列，保留时序和测量快照。允许重复调用，常放在 finally 内。</p>
+ <b>调用片段</b><pre class="example">ate.digital.stop()</pre>
+ <a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.counter.delay</code>　测量 A 到 Y 的传播延迟</summary>
+ <pre class="signature">ate.counter.delay(start_pin, stop_pin, *, start_edge, stop_edge, threshold_v, samples, wait_ms)</pre>
+ <p>默认使用　tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>start_pin</code></td><td>字符串</td><td>固定为输入 "A"。</td></tr><tr><td><code>stop_pin</code></td><td>字符串</td><td>固定为输出 "Y"。</td></tr><tr><td><code>start_edge</code></td><td>字符串</td><td>A 触发沿，"rise" 上升或 "fall" 下降。</td></tr><tr><td><code>stop_edge</code></td><td>字符串</td><td>Y 响应沿，"rise" 对应 tPLH，"fall" 对应 tPHL。</td></tr><tr><td><code>threshold_v</code></td><td>数值 · V</td><td>触发电压，严格位于 0 与当前 VCC 之间。</td></tr><tr><td><code>samples</code></td><td>整数 · 次</td><td>采样数 1～4096。</td></tr><tr><td><code>wait_ms</code></td><td>数值 · ms</td><td>操作后的等待设置，0～10000。</td></tr></table>
+ <p><b>返回值</b>　延迟快照，单位 s，按 Y 索引。判限用 ns 时由接口换算。</p>
+ <p>需要正在循环的向量中存在 B 不变且指定 A、Y 边沿同时匹配的转换。反相门要调整触发方向。找不到边沿或延迟达到向量周期时报错。</p>
+ <b>调用片段</b><pre class="example"># 与门循环 ("01", "11")，S1 默认 3.455 ns
+t = ate.counter.delay("A", "Y", start_edge="rise",
+                      stop_edge="rise", threshold_v=1.65,
+                      samples=64, wait_ms=2)
+ate.limits.apply("tPLH", t, unit="ns", low=0, high=6)</pre>
+ <a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.analysis.nearest_neighbor</code>　最近邻异常评分</summary>
+ <pre class="signature">ate.analysis.nearest_neighbor(icc, voltage, delay, *, scales)</pre>
+ <p>默认使用　AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>icc</code></td><td>电流快照 · A</td><td>本轮的 VCC 静态电流，不能用动态电流。</td></tr><tr><td><code>voltage</code></td><td>电压快照 · V</td><td>本轮 Y 带载输出电压，模板使用 VOH。</td></tr><tr><td><code>delay</code></td><td>时间快照 · s</td><td>本轮 A → Y 延迟，模板使用 tPLH。</td></tr><tr><td><code>scales</code></td><td>三元组 · A、V、s</td><td>依次指定三个严格为正的缩放量，用于将特征差异无量纲化。</td></tr></table>
+ <p><b>返回值</b>　无量纲分数快照，按 Y 索引。score[4]["Y"] 为 S4 分数。</p>
+ <p>将各项差值除以对应的缩放量，计算本站与其他三站的欧氏距离，取最小值。输入钳位或超量程时报错。只能检测相对离群，无法发现四站一致的偏移。</p>
+ <b>调用片段</b><pre class="example">score = ate.analysis.nearest_neighbor(
+    icc, voltage, t_plh, scales=(0.2e-6, 0.02, 0.1e-9))
+ate.limits.apply("AI_distance", score,
+                 unit="score", low=0, high=1)</pre>
+ <a href="#demo-AI">AI 异常检测 ↓</a>
+</details><details class="entry">
+ <summary><code>ate.limits.apply</code>　换算单位并逐站判限</summary>
+ <pre class="signature">ate.limits.apply(name, result, *, unit, low, high)</pre>
+ <p>默认使用　OS 开短路 · IIH 高电平漏电 · IIL 低电平漏电 · VOH 输出高电平 · VOL 输出低电平 · ICC 静态电流 · ICC 动态电流 · tPD 传播延迟 · AI 异常检测</p>
+ <table><tr><th>参数</th><th>类型与单位</th><th>含义与范围</th></tr><tr><td><code>name</code></td><td>字符串</td><td>OS 传实测引脚名。参数测试传 1～100 字符的判定名称。</td></tr><tr><td><code>result</code></td><td>测量快照</td><td>须为当前执行产生且与测试项匹配的完整结果。不能传单站数字。</td></tr><tr><td><code>unit</code></td><td>字符串</td><td>电流用 "A"、"uA" 或 "mA"；电压 "V"；延迟 "s" 或 "ns"；异常分数 "score"。</td></tr><tr><td><code>low</code></td><td>数值 · 同 unit</td><td>含边界的下限。OS 范围 −10～10 V。</td></tr><tr><td><code>high</code></td><td>数值 · 同 unit</td><td>含边界的上限，须 ≥ low。OS 范围 −10～10 V。</td></tr></table>
+ <p><b>返回值</b>　BySite，例如 ok[2] 是 S2 此次判定的布尔结果。</p>
+ <p>每项最多判定 24 次，本站所有判定都通过才记 PASS。参数测试中钳位或超量程即失败。OS 必须提交最近一次同脚测量。Pattern 使用 digital.run 自带判定。</p>
+ <b>调用片段</b><pre class="example"># icc 原始单位为 A，此处限值为 µA
+ok = ate.limits.apply("ICC_static", icc,
+                      unit="uA", low=0, high=10)
+for site in ate.sites.active():
+    print(site, ok[site])</pre>
+ <a href="#demo-OS">OS 开短路 ↓</a>　<a href="#demo-IIH">IIH 高电平漏电 ↓</a>　<a href="#demo-IIL">IIL 低电平漏电 ↓</a>　<a href="#demo-VOH">VOH 输出高电平 ↓</a>　<a href="#demo-VOL">VOL 输出低电平 ↓</a>　<a href="#demo-ICC">ICC 静态电流 ↓</a>　<a href="#demo-DICC">ICC 动态电流 ↓</a>　<a href="#demo-TPD">tPD 传播延迟 ↓</a>　<a href="#demo-AI">AI 异常检测 ↓</a>
+</details>
+<h2 id="scripts">完整测试程序</h2><p>以 SN74LVC1G08 与门为例。可复制到同型号、同测试项的程序编辑器中运行。切换芯片时请使用对应的默认激励。</p>
+<details id="demo-OS"><summary>OS 开短路</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# VCC = 0 V，逐脚强制电流并测量电压
+force_a = -100e-6
+for pin in ("A", "B", "Y"):
+    ate.relay.pin(pin, on=True, wait_ms=2)
+    v = ate.ppmu.fimv(pin, force_a=force_a,
+                      clamp_v=(-1.5, 1.5),
+                      range_a=500e-6, samples=4, wait_ms=4)
+    ate.limits.apply(pin, v, unit="V",
+                     low=-0.90, high=-0.20)
+    ate.relay.pin(pin, on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">A  -100 µA  -0.621 V  PASS
+B  -100 µA  -0.614 V  PASS
+Y  -100 µA  -0.638 V  PASS</pre></details><details id="demo-Pattern"><summary>Pattern 功能</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# AB = 00 01 10 11，期望 Y = 0001
+# AB 输入顺序，10 MHz，负载 15 pF
+vectors = ("00", "01", "11", "10",
+           "00", "11", "01", "11")
+ate.digital.run(vectors, low_v=0.8, high_v=2.3)</pre><b>S1 默认结果</b><pre class="output">00 → 0  0.003 mA  0.010 V  PASS
+01 → 0  0.003 mA  0.010 V  PASS
+11 → 1  0.927 mA  3.290 V  PASS
+10 → 0  0.432 mA  0.010 V  PASS
+00 → 0  0.003 mA  0.010 V  PASS
+11 → 1  0.927 mA  3.290 V  PASS
+01 → 0  0.432 mA  0.010 V  PASS
+11 → 1  0.927 mA  3.290 V  PASS</pre></details><details id="demo-IIH"><summary>IIH 高电平漏电</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # 另一输入保持低，待测脚切到高阻后由 PPMU 接管
+    for pin, other in (("A", "B"), ("B", "A")):
+        ate.digital.drive(other, state="low")
+        ate.digital.drive(pin, state="hiz")
+        current = ate.ppmu.fvmi(pin, force_v=vcc,
+                                range_a=50e-6,
+                                clamp_a=(-20e-6, 20e-6),
+                                samples=32, wait_ms=4)
+        ate.limits.apply("IIH_" + pin, current,
+                         unit="uA", low=-1, high=1)
+        ate.ppmu.release(pin)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">IIH_A · A  0.132 µA  [-1, 1]  PASS
+IIH_B · B  0.1386 µA  [-1, 1]  PASS</pre></details><details id="demo-IIL"><summary>IIL 低电平漏电</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # 另一输入保持低，待测脚切到高阻后由 PPMU 接管
+    for pin, other in (("A", "B"), ("B", "A")):
+        ate.digital.drive(other, state="low")
+        ate.digital.drive(pin, state="hiz")
+        current = ate.ppmu.fvmi(pin, force_v=0,
+                                range_a=50e-6,
+                                clamp_a=(-20e-6, 20e-6),
+                                samples=32, wait_ms=4)
+        ate.limits.apply("IIL_" + pin, current,
+                         unit="uA", low=-1, high=1)
+        ate.ppmu.release(pin)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">IIL_A · A  -0.116 µA  [-1, 1]  PASS
+IIL_B · B  -0.1218 µA  [-1, 1]  PASS</pre></details><details id="demo-VOH"><summary>VOH 输出高电平</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # AB = 11，期望 Y = 1
+    ate.digital.drive("A", state="high")
+    ate.digital.drive("B", state="high")
+    ate.wait_ms(2)
+    # Y 脚强制负载电流，回读电压
+    voltage = ate.ppmu.fimv("Y", force_a=-4e-3,
+                            clamp_v=(-0.3, 3.6),
+                            range_a=0.01, samples=32, wait_ms=2)
+    ate.ppmu.release("Y")
+    ate.limits.apply("VOH", voltage, unit="V",
+                     low=2.3, high=3.3)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">VOH · Y  3.1592 V  [2.3, 3.3]  PASS</pre></details><details id="demo-VOL"><summary>VOL 输出低电平</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # AB = 01，期望 Y = 0
+    ate.digital.drive("A", state="low")
+    ate.digital.drive("B", state="high")
+    ate.wait_ms(2)
+    # Y 脚强制负载电流，回读电压
+    voltage = ate.ppmu.fimv("Y", force_a=4e-3,
+                            clamp_v=(-0.3, 3.6),
+                            range_a=0.01, samples=32, wait_ms=2)
+    ate.ppmu.release("Y")
+    ate.limits.apply("VOL", voltage, unit="V",
+                     low=0, high=0.8)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">VOL · Y  0.1168 V  [0, 0.8]  PASS</pre></details><details id="demo-ICC"><summary>ICC 静态电流</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    ate.digital.drive("A", state="low")
+    ate.digital.drive("B", state="low")
+    ate.wait_ms(2)
+    # 数字输入稳定后测电源电流
+    icc = ate.dps.measure_i("VCC", range_a=25e-6,
+                            samples=128, wait_ms=2)
+    ate.limits.apply("ICC_static", icc,
+                     unit="uA", low=0, high=10)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">ICC_static · VCC  3.03 µA  [0, 10]  PASS</pre></details><details id="demo-DICC"><summary>ICC 动态电流</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # 按顺序循环施加 AB 向量
+    ate.digital.drive("A,B", state="hiz")
+    vectors = ("00", "01", "11", "10",
+               "00", "11", "01", "11")
+    ate.digital.timing(rate_mhz=10, load_pf=15)
+    ate.digital.start(vectors)
+    ate.wait_ms(2)
+
+    # 在向量运行期间采集电流
+    current = ate.dps.measure_i("VCC", range_a=0.025,
+                                samples=128, wait_ms=2)
+    ate.digital.stop()
+    ate.limits.apply("ICC_dynamic", current,
+                     unit="mA", low=0, high=2)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">ICC_dynamic · VCC  0.510405 mA  [0, 2]  PASS</pre></details><details id="demo-TPD"><summary>tPD 传播延迟</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # B 固定为 1，重复翻转 A，使 Y 先上升再下降
+    ate.digital.drive("A,B", state="hiz")
+    ate.digital.timing(rate_mhz=10, load_pf=15)
+    ate.digital.start(("01", "11"))
+    t_plh = ate.counter.delay("A", "Y",
+                              start_edge="rise",
+                              stop_edge="rise",
+                              threshold_v=1.65,
+                              samples=64, wait_ms=2)
+    t_phl = ate.counter.delay("A", "Y",
+                              start_edge="fall",
+                              stop_edge="fall",
+                              threshold_v=1.65,
+                              samples=64, wait_ms=2)
+    ate.digital.stop()
+    ate.limits.apply("tPLH", t_plh, unit="ns", low=0, high=6)
+    ate.limits.apply("tPHL", t_phl, unit="ns", low=0, high=6)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">tPLH · Y  3.455 ns  [0, 6]  PASS
+tPHL · Y  3.575 ns  [0, 6]  PASS</pre></details><details id="demo-AI"><summary>AI 异常检测</summary><pre class="program"># SN74LVC1G08 · 与门 · DSBGA-5
+# 接通电源和信号通道，从 0 V 上电
+vcc = 3.3
+ate.relay.power("VCC", on=True, wait_ms=2)
+try:
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=True, wait_ms=2)
+    ate.dps.force_v("VCC", force_v=vcc, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=5)
+    ate.digital.drive("Y", state="hiz")
+
+    # 先在空载下测 ICC，再加载测 VOH
+    ate.digital.drive("A", state="high")
+    ate.digital.drive("B", state="high")
+    ate.wait_ms(2)
+    # 数字输入稳定后测电源电流
+    icc = ate.dps.measure_i("VCC", range_a=25e-6,
+                            samples=128, wait_ms=2)
+
+    # Y 脚强制负载电流，回读电压
+    voltage = ate.ppmu.fimv("Y", force_a=-4e-3,
+                            clamp_v=(-0.3, 3.6),
+                            range_a=0.01, samples=32, wait_ms=2)
+    ate.ppmu.release("Y")
+
+    # B 固定为 1，重复翻转 A，使 Y 先上升再下降
+    ate.digital.drive("A,B", state="hiz")
+    ate.digital.timing(rate_mhz=10, load_pf=15)
+    ate.digital.start(("01", "11"))
+    t_plh = ate.counter.delay("A", "Y",
+                              start_edge="rise",
+                              stop_edge="rise",
+                              threshold_v=1.65,
+                              samples=64, wait_ms=2)
+    ate.digital.stop()
+
+    # 特征缩放量的单位依次为 A、V、s
+    score = ate.analysis.nearest_neighbor(
+        icc, voltage, t_plh,
+        scales=(0.2e-6, 0.02, 0.1e-9))
+    ate.limits.apply("AI_distance", score,
+                     unit="score", low=0, high=1)
+finally:
+    # 停止向量，释放 PMU 和引脚，归零后断开
+    ate.digital.stop()
+    ate.ppmu.release("A,B,Y")
+    ate.digital.drive("A,B,Y", state="hiz")
+    ate.dps.force_v("VCC", force_v=0, range_a=0.1,
+                    clamp_a=(-0.05, 0.05), wait_ms=2)
+    ate.relay.pin("A,B,Y", on=False, wait_ms=2)
+    ate.relay.power("VCC", on=False, wait_ms=2)</pre><b>S1 默认结果</b><pre class="output">AI_distance · Y  0.4387482 分  [0, 1]  PASS</pre></details><p><a href="index.html">打开芯片测试 ↗</a></p></section>
+<script>
+{
+ const field=document.getElementById('lookup'), entries=[...document.querySelectorAll('#four .entry')]
+ field.oninput=()=>{
+  const key=field.value.trim().toLowerCase()
+  const matches=entries.filter(d=>d.textContent.toLowerCase().includes(key))
+  for(const d of entries){d.hidden=!matches.includes(d);d.open=matches.length===1&&!d.hidden}
+  document.getElementById('hits').textContent=matches.length+' / '+entries.length+' 个条目'
+ }
+ field.oninput()
+ function reveal(){
+  const el=document.getElementById(location.hash.slice(1))
+  if(el?.tagName==='DETAILS')el.open=true
+ }
+ addEventListener('hashchange',reveal);reveal()
+}
+</script><header id="intro"><b>SC22601　/　CP1 + CP2　·　16 SITE</b><h1>ATE Python API 建议手册</h1>
+从引脚接通、施加激励到逐站判定。以定版程序中的 C++ 调用为依据，给出一套建议的 Python 写法。</header>
+<p>先接通 VDD50 并设为 5 V，测一次，再按站读取。简例省略数字配置。CP2 在 C++ 里把电流乘以 1000，按 mA 交给限值表。下面把单位写进接口名与参数，避免重复换算。</p>
+<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+current = ate.dps.measure_i("VDD50", range_a=0.025,
+                            samples=128, wait_ms=2)
+for site in ate.sites.active():
+    print(site, current[site]["VDD50"] * 1000, "mA")
+
+verdict = ate.limits.apply("ICC_VDD50_Limit", current,
+                           unit="A", pin="VDD50")</pre><a href="index.html#lab-0" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设当前仅启用 Site 2 和 5。读数分别为 0.0032 A 和 0.0051 A，表内范围为 1～5 mA，则返回 <code>{2: True, 5: False}</code>。打印时的换算不改变原始数据。调用判定后，FailStop 可能改变下一步的活动站集合。</p>
+<aside>本页六个代码块均可在离线测试程序独立运行。模拟 16 站，默认启用前四站。采用确定性教学负载与故障样本，不驱动设备。每轮从空状态开始，结束自动释放全部站。真实上电、卸载及异常恢复须使用对应工程的完整流程。</aside>
+<section id="api"><h2>02　接口速查</h2>
+<p><code>pins</code> 接受工程定义的引脚、组名或逗号分隔列表。一次调用作用于全部活动站。下方签名省略统一前缀 <code>ate.</code>，星号之后须用参数名传值。没有标注返回值的命令返回 None。</p>
+<p><code>Readings</code> 表示 <code>dict[int, dict[str, float]]</code>，先按实际 Site ID，再按展开后的单个引脚取值。<code>BySite</code> 表示 <code>dict[int, bool]</code>。测量结果保留当次快照，禁止把站号当连续数组下标。需要当前站时，在循环中使用 site。</p>
+<p>电压用 V，电流用 A，时间用 ms，频率用 Hz。<code>range_a</code> 为正的请求量程，<code>clamp_a</code> 或 <code>clamp_v</code> 为有序的 (下钳位, 上钳位)。量程影响测量档位，钳位约束激励，限值决定合格与否。三者分别设置。samples 为正整数，wait_ms 非负，gate_ms 为正。实际支持档位需由板卡适配层确认。</p>
+<input type="search" aria-label="过滤接口" placeholder="查 Python 或 C++ 名称，例如 FIMV、PM128、判定"><p id="count"></p><div id="entries"></div></section>
+<section id="os"><h2>03　开短路 · PPMU 强制电流、测电压</h2>
+<p>CP2 的 1.OPENSHORT_TEST.cpp 把偶数脚和奇数脚分开。进入片段前，VDD50 已接通并设为 0 V，OS 的 DC、Level 和 UR_4 已配置。每组测完先回到 0 A，再断开该组。</p>
+<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=0, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.digital.dc("OPENSHORT_TEST_0V_0V_0V_0V", wait_ms=20)
+ate.digital.level("openshort_lvl_ALL_PIN", wait_ms=2)
+ate.relay.cbit("UR_4", on=True, wait_ms=4)
+for group in ("EVEN_PIN", "ODD_PIN"):
+    ate.relay.pin(group, on=True, wait_ms=2)
+    try:
+        v = ate.ppmu.fimv(group, force_a=-100e-6,
+                          clamp_v=(-2, 2), range_a=500e-6,
+                          samples=4, wait_ms=4)
+        ate.limits.apply(group, v, unit="V")
+    finally:
+        ate.ppmu.fimv(group, force_a=0, clamp_v=(-2, 2),
+                      range_a=500e-6, samples=4, wait_ms=2)
+        ate.relay.pin(group, on=False, wait_ms=2)
+ate.relay.cbit("UR_4", on=False, wait_ms=4)</pre><a href="index.html#lab-1" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设同一站两脚读到 −0.65 V 和 −0.10 V。第二脚超出 −1～−0.2 V，整站失败。保留失败脚名和读数，不能先求组平均。单凭越限还无法确定具体故障原因。完整流程还会恢复 rst_lvl、释放 UR_4 并断开电源继电器。</p>
+</section>
+<section id="icc"><h2>04　ICC · 电源与数字条件</h2>
+<p>CP2 的 6.ICC_TEST.cpp 在电源继电器闭合后先设 0 V，接好数字引脚，再升到 5 V。以下片段展示 VDD50 支路，随后测量并判定两条支路。VIN 是另一条支路，使用不同量程和限值。</p>
+<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=0, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=2)
+for pins in ("ALL_PIN", "PD3"):
+    ate.relay.pin(pins, on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.digital.dc("ICC_TEST_0V_5V_1P5V_3P5V", wait_ms=20)
+ate.digital.level("ALL_PIN_lvl_unload", wait_ms=20)
+ate.digital.ac("TIMING", wait_ms=3)
+ate.digital.timing("TS_ICC", wait_ms=2)
+ate.digital.drive("PD3", state="low")
+ate.wait_ms(10)
+current = ate.dps.measure_i("VDD50", range_a=0.025,
+                            samples=128, wait_ms=2)
+for site in ate.sites.active():
+    print(site, current[site]["VDD50"] * 1000, "mA")
+
+verdict = ate.limits.apply("ICC_VDD50_Limit", current,
+                           unit="A", pin="VDD50")
+
+ate.relay.power("VIN", on=True, wait_ms=2)
+ate.dps.force_v("VIN", force_v=7.5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+i = ate.dps.measure_i("VIN", range_a=0.0025,
+                      samples=128, wait_ms=2)
+ate.limits.apply("ICC_VIN", i, unit="A", pin="VIN")</pre><a href="index.html#lab-2" target="_blank">▶ 在测试程序中运行本例</a>
+<aside>源码核对项：CP2 的 MEAS_I_DPS_PM128 接收 iClampL/H，函数体只把量程、等待、采样等写入测量对象。建议 measure_i 不暴露这两个参数。PM128_SetIRange 中多个档位用严格小于判断，边界值可能进入下一档。日志应分别记录请求值和最终硬件档位。</aside></section>
+<section id="ldo"><h2>05　LDO · 电源通道测输出</h2>
+<p>CP2 的 7.LDO_TEST.cpp 已接入 VIN、VDD50 和 VDD15，给 VIN 施加 7.5 V 并完成引脚隔离和等待。用 DCVI 的零电流 FIMV 读取两路输出。零电流设定与断开继电器是两个操作。</p>
+<pre>ate.relay.power("VIN", on=True, wait_ms=2)
+ate.dps.force_v("VIN", force_v=7.5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.relay.power("VDD50,VDD15", on=True, wait_ms=5)
+for pin, delay in (("VDD50", 100), ("VDD15", 80)):
+    v = ate.dcvi.fimv(pin, force_a=0, clamp_v=(-2, 6),
+                      range_a=0.025, samples=32, wait_ms=delay)
+    ate.limits.apply(pin + "_Limit", v, unit="V")
+    if pin == "VDD50":
+        ate.wait_ms(50)</pre><a href="index.html#lab-3" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设 VDD50 为 5.02 V、VDD15 为 1.31 V，前者通过，后者低于 1.35 V。源码给 VDD50 的上钳位是 6 V，表内上限却是 6.5 V。若仪器报告钳位，建议记录测量异常，不能仅凭读数在限内就认定通过。</p></section>
+<section id="rch"><h2>06　RCH · 先检查向量，再测频</h2>
+<p>配置 RCH 的电平、时序、双电源和前置模式后，切换 trim 向量。PB0 置高阻，按 VOL 阈值统计上升沿。每次向量执行后立即读取该次结果。</p>
+<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=3.6, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.relay.power("VDD15", on=True, wait_ms=2)
+ate.dps.force_v("VDD15", force_v=1.5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.relay.pin("MODE_PIN", on=True, wait_ms=2)
+ate.digital.dc("RCH_TEST_0V_3P6V_1V_2P3V", wait_ms=3)
+ate.digital.level("MODE_PIN_PB0_PB4_RCH_lvl", wait_ms=3)
+ate.digital.ac("TIMING", wait_ms=3)
+ate.digital.timing("TS1_MODE_PIN_PB0_PB4_1000ns_900ns", wait_ms=3)
+for name in ("mode_flash_bistX", "mode_other"):
+    status = ate.digital.run(name)
+    ate.limits.apply(name, status, unit="bool")
+for pattern, test in (("mode_rchtrim00", "PB0_freq"),
+                      ("mode_rchtrim11", "PB0_freq2")):
+    passed = ate.digital.run(pattern)
+    ate.limits.apply(pattern, passed, unit="bool")
+    if not ate.sites.active():
+        break
+    if test == "PB0_freq":
+        ate.digital.drive("PB0", state="hiz")
+    f = ate.counter.frequency("PB0", gate_ms=1,
+                              edge="rise", source="VOL")
+    ate.limits.apply(test, f, unit="Hz")</pre><a href="index.html#lab-4" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设两次均为 1.2 MHz，第一次通过、第二次失败。CP2 表用 MHZ，原程序直接提交计数器结果。建议接口统一输出 Hz，适配时须先核实底层 GetResults() 的原始单位，避免重复缩放。</p></section>
+<section id="adc"><h2>07　ADC · 捕获与站号</h2>
+<p>在 adjmode、ADC_ENTER 和捕获配置完成后，CP2 的 8.ADC_TEST.cpp 从 PC0 取数。建议统一成与模拟测量相同的索引顺序。</p>
+<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
+ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+                clamp_a=(-0.1, 0.1), wait_ms=5)
+ate.relay.pin("PC0,PC1", on=True, wait_ms=2)
+ate.ppmu.fv("PC1", force_v=0, clamp_a=(-0.05, 0.05),
+            range_a=0.05, wait_ms=2)
+for name in ("adjmode", "ADC_ENTER"):
+    status = ate.digital.run(name)
+    ate.limits.apply(name, status, unit="bool")
+ok = ate.digital.run("ADC")
+ate.limits.apply("ADC", ok, unit="bool")
+if ate.sites.active():
+    bits = ate.digital.capture("PC0")
+    for site in ate.sites.active():
+        print(site, bits[site]["PC0"])
+    offset = ate.digital.decode(bits, pin="PC0")
+    ate.limits.apply("ADC_offset", offset, unit="code")</pre><a href="index.html#lab-5" target="_blank">▶ 在测试程序中运行本例</a>
+<p>原始路径为 GetCaptureData → 按引脚索引 → Convert2Map → 按站号索引 → BitSequence2vector。建议 capture 返回按捕获顺序排列的 0/1 元组。练习模型使用 10 位、低位在前，零输入码按 ADC_offset 的 0～32 判定。空捕获不能当成 ADC 码 0。</p></section>
+<section id="limits"><h2>08　CP2 限值与异常</h2>
+<p>以下为 Default 限值对，含上下边界。判定键包括当前 Flow、Instance 和 TestName。列出的行均配置 FailStop。示例中的测量读数为教学假设。</p>
+<table><tr><th>表名 .ltf</th><th>TestName</th><th>范围</th></tr>
+<tr><td>OPENSHORT_TEST</td><td>EVEN_PIN / ODD_PIN</td><td>−1～−0.2 V</td></tr>
+<tr><td>ICC_TEST</td><td>ICC_VDD50_Limit / ICC_VIN</td><td>1～5 / 1～8 mA</td></tr>
+<tr><td>LDO_TEST</td><td>VDD50_Limit / VDD15_Limit</td><td>4.5～6.5 / 1.35～1.75 V</td></tr>
+<tr><td>RCH_TEST</td><td>mode_rchtrim00 / mode_rchtrim11</td><td>1（通过）</td></tr>
+<tr><td>RCH_TEST</td><td>PB0_freq / PB0_freq2</td><td>0.4～1.6 / 3.4～10 MHz</td></tr><tr><td>ADC_TEST</td><td>ADC_offset</td><td>0～32 code</td></tr></table>
+<h3>建议的异常约定</h3>
+<ul><li>ValueError 表示参数非法，如负量程、钳位颠倒、非有限数或单位不匹配。KeyError 表示引脚、资源或限值行缺失。下发前先校验。</li>
+<li>RuntimeError 表示通道未接通、驱动冲突、无有效读数或捕获失效。TimeoutError 表示向量或仪器超时。记录步骤、站号、引脚和原因，禁止以零补齐。</li>
+<li>有效读数越限返回 False。建议 FailStop 只撤出失败站，后续测试重新取活动站。清理应覆盖最初接通的全部站，包括刚失败的站。外层资源管理器须独立处理归零、恢复电平和断开失败，不能只依赖示例的局部 finally。</li></ul></section>
+<h3>练习区支持范围</h3>
+<p>单个程序最多 16000 字符、400 行、600 次调用。支持示例中的赋值、元组、索引、数字与字符串、+、*、for、if / not、==、break、try / finally、print 及白名单调用。使用空格缩进，不支持导入、任意 Python、映射字面量或分站设压。force_v 练习仅支持标量。资源与向量限本页示例。板卡档位、等待、采样、数字时序仅作配置记录或校验，无真实延时、噪声或波形仿真。钳位时记录异常，量程不模拟自动换档。FailStop 后该站停止测量，仍执行释放操作。</p>
+<p>教学数据每四站重复。第 1 站为正常样本，第 2～4 站分别包含不同的电流、开短路、稳压、频偏或转换异常。示例文字中的假设读数仅用于解释判定。模拟源范围 0～10 V，电流量程 (0, 1.2] A，电压钳位 ±10 V，电流钳位 ±1.2 A，采样 1～4096，等待 0～10000 ms，计数窗口 (0, 10000] ms。</p>
+<section id="source"><h2>09　源码索引与适用版本</h2>
+<p>参考定版目录中 SC22601 HT CP1（20260204）解压工程与 NT CP2（2026-03-05）压缩包。筛选 usercode/usercode/src 下的 15 个 CP1 和 29 个 CP2 测试源文件，排除注释后整理常用调用。接口命名、返回容器、异常和自动单位转换均为 Python 设计建议。</p>
+<ul><li>CP1 的 1.OPENSHORT_TEST.cpp、2.ICC_TEST.cpp 及 FLASH 系列用于对照重复出现的激励、向量、判定流程。CP2 实例见各节文件名。</li>
+<li>CP2 的 usercode/usercode/cbb/SC22601_Global.cpp 用于核对参数顺序和量程，CCAEPhxSysAPI/src/cc_frequency_app.cpp 用于追踪测频返回路径。</li>
+<li>判定参考 CP2 的 OPENSHORT_TEST、ICC_TEST、LDO_TEST、RCH_TEST、ADC_TEST 同名 .ltf 文件。不同版本不可默认复用限值。</li></ul></section>
+</div></main>
+<script>
+const rows=[
+["digital.decode(bits, *, pin) → Readings","教学扩展 · ADC_TEST.cpp 位权累加","按低位在前解码捕获位，返回无量纲码值 code。"],
+["sites.active() → tuple[int, ...]","TheSoft.Sites().Active().GetSites()","返回当前活动站快照。空元组表示没有可执行的站。"],
+["relay.pin(pins, *, on, wait_ms)","PIN_RELAY_ON / PIN_RELAY_OFF","数字引脚继电器。on 取 True 或 False，切换后等待。"],
+["relay.power(pins, *, on, wait_ms)","PM128PIN_RELAY_ON / PM128PIN_RELAY_OFF","电源路径继电器。接通后仍需配置源。"],
+["relay.cbit(name, *, on, wait_ms)","SET_CBIT_ON / SET_CBIT_OFF","切换负载板控制位，如 UR_4。"],
+["wait_ms(duration)","TheInst.Wait","额外等待非负毫秒数，不改变源设置。"],
+["dps.force_v(pins, *, force_v, range_a, clamp_a, wait_ms)","FORCE_V_DPS_PM128","电源恒压。force_v 为电压值，或按引脚、站号嵌套的电压映射。后者对应 C++ 重载，与读数索引顺序相反。"],
+["dps.measure_i(pins, *, range_a, samples, wait_ms) → Readings","MEAS_I_DPS_PM128","在已有激励下测电流，返回 A。"],
+["dps.measure_v(pins, *, samples, wait_ms) → Readings","MEAS_V_DPS_PM128","读取电源端电压，返回 V。"],
+["dcvi.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings","DCVI_FIMV_PM128","电源通道强制电流并测电压，返回 V。"],
+["ppmu.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings","PPMU_FIMV","引脚通道强制电流并测电压，返回 V。支持带符号电流。"],
+["ppmu.fv(pins, *, force_v, clamp_a, range_a, wait_ms)","PPMU_FV","给引脚施加电压，如 ADC 激励 PC1，不回读。"],
+["ppmu.fnmv(pins, *, clamp_v, samples, wait_ms) → Readings","PPMU_FNMV","不施加激励，测量引脚电压，返回 V。"],
+["digital.dc(name, *, wait_ms)","SET_DC","选用工程 DC 参数集。"],
+["digital.level(name, *, wait_ms)","SET_LEVELN","应用电平资源，包含引脚状态。"],
+["digital.ac(name, *, wait_ms)","SET_AC","选用 AC 参数集。"],
+["digital.timing(name, *, wait_ms)","SET_TIMING","应用命名时序资源。"],
+["digital.drive(pins, *, state)","TheInst.Digital().Level().Pins().ControlFixLevel","固定驱动状态，示例支持 low、hiz。"],
+["digital.run(pattern) → BySite","Pattern().Start / PatEng().GetPassFail","在已配置电平和时序后启动向量，等完成再返回各站布尔值。"],
+["digital.capture(pins) → dict[int, dict[str, tuple[int, ...]]]","PatEng().Pins().GetCaptureData / Convert2Map / BitSequence2vector","读取最近一次已配置捕获的向量数据，在启动下一向量前调用。"],
+["counter.frequency(pins, *, gate_ms, edge, source) → Readings","FrequencyCounter","固定计数窗口，返回 Hz。这里仅定义原例使用的 rise 上升沿和 VOL 阈值。"],
+["limits.apply(name, results, *, unit, pin=None) → BySite","TheSoft.Flow().TestLimit / SetTestName / SetJudgePin / SetForceType / SetResults / Apply","按已加载的限值表判定。results 接受 Readings 或 BySite。unit 取 A、V、Hz 、bool 或 code，自动转换到表单位，布尔值转 1 或 0。pin 指定单脚，否则逐脚判定后按站取逻辑与。"]
+]
+const input=document.querySelector('input[aria-label=过滤接口]'),list=document.querySelector('#entries')
+function filter(){
+ const hits=rows.filter(r=>r.join(' ').toLowerCase().includes(input.value.trim().toLowerCase()))
+ document.querySelector('#count').textContent=hits.length+' / '+rows.length+' 个接口'
+ list.replaceChildren()
+ for(const [sig,src,note] of hits){
+ const item=document.createElement('article')
+ for(const [tag,value] of [['code','ate.'+sig],['small','C++　'+src],['div',note]]){
+ const el=document.createElement(tag);el.textContent=value;item.append(el)}
+ list.append(item)}
+}
+input.oninput=filter;filter()
+</script></html>
+
+

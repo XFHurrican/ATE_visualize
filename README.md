@@ -1,8 +1,8 @@
 # ATE Visualize · 四站芯片终测模拟器
 
-在浏览器里拆开一台自动测试设备（ATE），沿着数字信号和供电线路找到被测芯片（DUT），再让四个站点同时跑测试。你可以给其中一站注入故障，对照其他三站的波形和读数，观察开路、逻辑错误和供电不足分别会发生什么。
+在浏览器里拆开一台自动测试设备（ATE），沿着数字信号和供电线路找到被测芯片（DUT），再让四个站点同时跑测试。默认打开芯片测试卡片。勾选测试项运行四站程序，点击行末「代码 ↗」可以修改激励、测量与判定。
 
-**[🚀 在线体验](https://xfhurrican.github.io/ATE_visualize/dist/)** · **[下载离线网页](https://raw.githubusercontent.com/XFHurrican/ATE_visualize/main/dist/index.html)** · [Blender 源模型](ATE.blend) · [负载板电路图](board.png) · [手机界面](dps-mobile.png)
+**[🚀 在线体验](https://xfhurrican.github.io/ATE_visualize/dist/)** · **[下载离线网页](https://raw.githubusercontent.com/XFHurrican/ATE_visualize/main/dist/index.html)** · [Blender 源模型](ATE.blend) · [负载板电路图](board.png) · [手机界面](chip-mobile.png)
 
 ![整机爆炸视图，青色表示 PE 数字通道，橙色表示 DPS 供电通道](blender-view.png)
 
@@ -16,14 +16,14 @@
 
 点击 [在线体验](https://xfhurrican.github.io/ATE_visualize/dist/) 即可进入模拟器。首次加载需下载约 11 MB。离线使用时，下载 [dist/index.html](dist/index.html)，用支持 WebGL 2 的浏览器打开本地文件即可。模型和脚本都已内嵌，无需安装 Node.js、Python 或 Blender。如果浏览器直接显示源码，请将文件另存为 `index.html` 后打开。
 
-1. **看装配。** 点击底部「复位」合拢整机，再拖动滑块逐层分离。拖动模型旋转，滚轮缩放，点击部件聚焦。「恢复视角」回到整机，保留当前分离度。
+1. **看装配。** 手机端可先关闭测试卡片。点击底部「复位」合拢整机，再拖动滑块逐层分离。拖动模型旋转，滚轮缩放，点击部件聚焦。「恢复视角」回到整机，保留当前分离度。
 2. **找通路。** 开启「通道追踪」，在图例中切换 PE 的 A、B、Y。打开「LB 电路」选择站点和网络，观察两条线路如何到达同一颗芯片。虚线表示爆炸视图拉开的接触面间隙。
-3. **制造单站故障。** 打开「芯片测试」→「OS 开短路」，选中 S2，选择「B 脚开路」，点击「四站运行」。预期只有 S2 报 FAIL。点击 S2 和其他站的 B 脚数据行，对比电压与电流。
-4. **排查上电问题。** 打开「DPS 调试」，选择「S2 限流」，点击「单步」逐行执行。第二次 `measure()` 后比较四站读数。若已执行到下电，可点击读数记录回看。
+3. **四站运行。** 在芯片测试中勾选测试项，运行后比较每行的四站判定。
+4. **修改测试程序。** 进入「芯片测试 → 测试程序」，将 OS 的 -100e-6 改为 -50e-6，返回后点击「四站运行」，比较四站电压。
 
 ## 更换四站测试套件
 
-在页面顶部选择「测试套件」，四站的负载板、插座、芯片一同更换。机头、Pogo 对接面和仪器通道保持不变。也可以在芯片测试或 DPS 调试面板切换型号。更换型号会重置测试进度和采样结果，保留当前站点、爆炸位置和相机视角。
+在页面顶部选择「测试套件」，四站的负载板、插座、芯片一同更换。机头、Pogo 对接面和仪器通道保持不变。也可以在芯片测试面板切换型号。更换型号会重置测试进度和采样结果，保留当前站点、爆炸位置和相机视角。
 
 | 芯片与资料 | 功能 | 负载板 / 插座 | 3.3 V 下模型 Cpd |
 | --- | --- | --- | --- |
@@ -42,7 +42,7 @@
 | 青色 | PE · 数字引脚电子学 | PE 卡 → 同轴线 → Pogo 探针 → 负载板（LB）→ 插座 → DUT。A、B 为输入，Y 为输出 |
 | 橙色 | DPS · 器件电源 | DPS 板 → 电源线对 → Pogo 探针 → LB → 插座 → DUT。可在「LB 电路」中切换 VCC 或 GND |
 
-每次高亮选中站点的一条 PE 网络和一条电源网络。OS 测试时 PE 按 A、B、Y 自动切换，Pattern 测试时追踪 Y。在 DPS 调试中，PE 路径保持可见，执行向量时显示信号流动。
+每次高亮选中站点的一条 PE 网络和一条电源网络。OS 测试时 PE 按 A、B、Y 自动切换，Pattern 测试时追踪 Y。
 
 ![负载板单站原理图、四站布线与三维通路](board.png)
 
@@ -61,12 +61,24 @@
 
 ## 芯片测试
 
-四站共用芯片型号、速率、负载和测试时钟，故障按站设置。切换站点可以对照同一时刻的读数。修改条件会清空采样结果，切换模式会重置各站故障。
+勾选测试项后点击「四站运行」。每行对应一个测试项，列对应 S1～S4。点击行末「代码 ↗」可直接编辑该项。编辑器顶部可切换芯片和测试项，草稿按组合独立保留。点击名称选择当前程序，点击「仅选当前」可单独测试。选择「测试程序」编辑并预览四站读数，返回后运行新版程序。修改清空旧结果，脚本按芯片和测试项保留至刷新。
 
-| 模式 | 可调条件 | 观察重点 |
+### 四站 Python 测试程序
+
+四站脚本参照 SC22601 CP2 的 6.ICC_TEST.cpp、7.LDO_TEST.cpp、18.RCH_TEST.cpp 及 SC22601_Global.cpp 的继电器、设源、采样与结果判限流程，激励和限值按逻辑门教学模型设计。点击「预览四站」后可在各站展开执行记录，核对源设置、测量、判限和释放顺序。
+
+| 测试项 | 激励 | 回读与判定 |
 | --- | --- | --- |
-| [OS 开短路](os.png) | 正常、B 脚开路、B 脚短路 | VCC 为 0 V，参数测量单元（PMU）逐脚强制 −100 µA，读取引脚电压 |
-| [Pattern 功能](pattern.png) | 向量速率、输出负载、第 5 个向量响应翻转 | 对照 A、B、期望 Y、采样 Y、输出电压和周期平均 ICC |
+| IIH / IIL | 另一输入固定为低，逐脚施加 VCC 或 0 V | ppmu.fvmi 读 A、B 漏电，分别按 µA 判定 |
+| VOH / VOL | 按芯片逻辑设置 A、B，对 Y 施加 −4 或 +4 mA | ppmu.fimv 回读负载电压，按 V 判定 |
+| ICC | 输入固定为 00，输出空载 | dps.measure_i 测静态电流，按 µA 判定 |
+| 动态 ICC | 循环施加向量，可改速率与负载 | 向量运行时测 VCC 电流，按 mA 判定 |
+| tPD | 固定 B，翻转 A，匹配 Y 的上升和下降沿 | counter.delay 分别测 tPLH、tPHL，按 ns 判定 |
+| AI | 空载、带载、翻转三次激励 | 提取 ICC、VOH、tPLH，按最小标准化距离判定 |
+
+测量返回值用 result[站号]["引脚"] 取数，站号从 1 开始，原始单位为 A、V、s。limits.apply 的 unit 指定换算后的判限单位，low 和 high 均含边界。超量程和钳位会使相应测量失败。等待时间和采样数仅校验范围，未模拟瞬态、采样噪声和真实仪器延时。电流和延迟随激励、负载和器件模型而变化。以与门为例，将动态 ICC 的 rate_mhz 从 10 改为 20，S1 电流由 0.510405 mA 变为 1.01778 mA。
+
+AI 示例用四站间的最近邻距离识别相对偏差。所有值和阈值均为教学模型。独立的 16 站示例见 [离线手册](dist/phoenix.html)。
 
 可选 [TI SN74LVC1G08 与门](https://www.ti.com/lit/ds/symlink/sn74lvc1g08.pdf) 和 [TI SN74LVC1G32 或门](https://www.ti.com/lit/ds/symlink/sn74lvc1g32.pdf)。五种器件使用相同的八组输入，便于直接比较。比如第 2 组输入为 01，与门输出 0，或门输出 1。
 
@@ -80,35 +92,12 @@
 或非 Y      1   0   0   0   1   0   0   0
 ```
 
-## DPS 调试
-
-![DPS 调试控制台显示四站读数、供电波形、向量压降和脚本](dps-console.png)
-
-下面的脚本把 S2 限流设为 1 mA，其他站保持 12 mA。运行后，S2 在规定时间内未达到目标电压的 95%，会跳过本轮 Pattern。删除第二行再运行，可以对比正常上电过程。
-
-```python
-dps.configure(3.3, 12)  # 目标电压 V，默认限流 mA
-dps.limit(2, 1)         # 单独设置 S2 的限流值
-dps.on(1)               # 用 1 ms 线性上电
-wait_us(100)            # 等待 100 µs
-measure()               # 记录上电后的四站读数
-pattern.run(10, 15)     # 向量速率 10 MHz，输出负载 15 pF
-measure()               # 记录最后一个向量的读数
-dps.off()               # 理想下电
-```
-
-**怎么看电流？** VCC 是 DUT 引脚处的电压，DPS 是采样时刻电源端的输出电流，ICC 是芯片的周期平均负载电流。上电时电源还要给去耦电容充电，因此 DPS 读数可能明显高于 ICC。运行向量时，电容也会短时向芯片供电。
-
-- **CV** 表示恒压，**CC** 表示限流。点击站点行切换曲线，点击压降柱定位到某个向量。[查看 S2 欠压示例](dps-limit.png)
-- 波形横轴按采样点等距排列。上电与向量执行的时间尺度不同，实际模拟时间见图上方的 µs 读数。
-- 控制台只解释示例中的七种调用和 `#` 注释，不执行任意 Python 或发送硬件命令。`measure()` 记录当前帧，不推进时间。编辑脚本会重置进度，关闭调试面板后脚本不会保留。
-
 <details>
 <summary>仿真参数、假设与限制</summary>
 
 - **OS** 采用 −0.90 至 −0.20 V 的示例合格窗口。开路时钳位在 −1.5 V，短路时约 −8 mV。正常读数按站号每站递减 2 mV。
 - **Pattern** 常规测试固定为 3.3 V。模型用 3 µA 静态电流加上电容切换电流估算 ICC。输出每次翻转计入 Cpd/2，上升沿另加输出负载。与门、或门分别采用 26 pF、21 pF 的典型 Cpd，其他速率沿用 10 MHz 下的值。各站 ICC 按 S1 基准每站增加 1%，输出电压每站增加 1 mV。
-- **DPS** 四路独立 RC 模型从 1.1 µF 和 0.32 Ω 起，每站电容增加基准的 1.2%，回路电阻增加 0.065 Ω。上电分 16 段计算，稳压及向量阶段按分段恒流负载求解。未模拟稳压环带宽、引线电感、公共地耦合和真实器件的瞬态尖峰。
+
 - **机械与电路** 连接层级参考 [WO2022111820A1 图 1 及说明](https://patents.google.com/patent/WO2022111820A1/en)。未验证机械干涉、线缆定长、PCB 制造规则、阻抗或电源完整性。模型和布线仅供演示。
 
 </details>
@@ -131,7 +120,7 @@ npm run build
 npm test
 ```
 
-`npm run build` 先运行 TypeScript 检查，再把模型、样式和脚本打包到 [dist/index.html](dist/index.html)。`npm test` 通过 Playwright 启动本机安装的 Microsoft Edge，读取已构建的网页并更新根目录截图。测试覆盖双通路、四站切换、OS 与 Pattern 判定、DPS 欠压隔离及移动端视口。
+`npm run build` 先运行 TypeScript 检查，再把模型、样式和脚本打包到 [dist/index.html](dist/index.html)。`npm test` 通过 Playwright 启动本机安装的 Microsoft Edge，读取已构建的网页并更新根目录截图。测试覆盖双通路、四站切换、OS 与 Pattern 判定、程序联动及移动端视口。
 
 <details>
 <summary>装配对齐回归参考值</summary>
@@ -162,6 +151,8 @@ npm test
 
 ### 源码导航
 
+四站编辑器见 [ChipEditor.tsx](ChipEditor.tsx)，参数测试模板见 [parametric-programs.ts](parametric-programs.ts)，执行器见 [parametric.ts](parametric.ts)、 [chip-program.ts](chip-program.ts) 与 [phoenix-python.ts](phoenix-python.ts)。
+
 | 需要修改的内容 | 入口 |
 | --- | --- |
 | 机械结构、插座引脚与负载板走线 | [build_ate.py](build_ate.py)、[sites.json](sites.json) |
@@ -169,6 +160,5 @@ npm test
 | 棚拍照明、金属表面、遮蔽与丝印 | [studio.ts](studio.ts)、[composite.ts](composite.ts)、[markings.ts](markings.ts) |
 | 拾取、相机、爆炸动画与双色追踪 | [scene.ts](scene.ts) |
 | 四站测试与器件逻辑 | [Bench.tsx](Bench.tsx)、[simulation.ts](simulation.ts) |
-| 电源模型与脚本解释 | [PowerBench.tsx](PowerBench.tsx)、[power.ts](power.ts) |
 | 负载板电路与交互界面 | [Board.tsx](Board.tsx)、[main.tsx](main.tsx)、[style.css](style.css) |
 | 浏览器回归与截图 | [verify.mjs](verify.mjs) |

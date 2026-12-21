@@ -221,8 +221,15 @@ for i in range(10):
         box(slate if (i+j)%5==0 else bk,1.4,y,z,.08,.215,.29,.012)
         for k in range(6):
             for s in [-1,1]:box(gold,1.38,y+s*.123,z-.116+k*.045,.04,.037,.016)
-            box(cu,1.364,y-.18+k*.006,z,.009,.003,.48)
-        for k in range(3):box(cream,1.38,y-.09+k*.08,z+.206,.036,.042,.033)
+        if i in (0,6) and j in (1,4):
+            box(al,1.451,y,z,.022,.205,.282,.006)
+            for k in range(7):
+                box(edge,1.489,y,z-.12+k*.04,.065,.194,.016,.004)
+        for k in range(2+(i+j)%2):
+            cy=y-.09+k*.08
+            box(cream if k==0 else slate,1.38,cy,z+.206,.036,.042,.033)
+            for side in (-1,1):
+                box(edge,1.377,cy+side*.025,z+.206,.035,.01,.036)
 for i in range(12):
     y=1.06+i*.116
     cyl(gold,1.49,y,.36,.055,.22,0)

@@ -33,22 +33,8 @@ header button:first-of-type{margin-left:auto}
 @media(max-width:500px){header{font-size:0;gap:4px}header button{padding:7px 5px;font-size:11px}header b{font-size:17px}.sites button{padding:5px 2px}.bench small{display:block}}
 @media(max-height:550px){.board{top:56px;bottom:0;width:50%;max-height:none;right:0}}
 
-.power .line{justify-content:space-between}.power .line button{padding:6px 4px;flex:0 1 auto}
-.power .actions button{flex:1}.power .actions .play{flex:1.5}
-.power input{width:100%;margin:1px 0 9px}.power .legend{color:#54f3ed;margin:5px 0;font-size:11px}
-.legend i{color:#ffbd67;font-style:normal}.legend u{color:#ae97ff;text-decoration:none}
-.power textarea{display:block;background:#07131d;border:1px solid #32485c;color:#cfe6f7;width:100%;padding:7px 9px;border-radius:6px;font:12px/16px Consolas,monospace;resize:vertical;height:146px;white-space:pre;overflow:auto}
-.power textarea:focus{outline:1px solid #3ad7da}.power .log,.power div.bad{padding:7px 0}.power .log{color:#83dec1}
-.power .readout{display:block;border:none;background:#172b3c;width:100%;text-align:left;margin:2px 0;padding:4px;font:12px Consolas,monospace}
-.power .readout:hover{background:#215069}.power details{margin-top:6px}
-.power .line select{max-width:47%}.power button:disabled{opacity:.45;cursor:default}
 @media(max-width:620px){header{font-size:0;gap:3px}header button{padding:6px 4px;font-size:11px}header b{font-size:15px}}
 @media(max-width:355px){header b{display:none}header button:first-of-type{margin:0}}
-.power .zoom{display:flex;align-items:center;font-size:11px;color:#b0c7dc;gap:10px}.zoom small{display:block;color:#6dedeb;font-size:10px}
-.power .bars{flex:1;display:flex;min-width:0;overflow:auto;gap:3px}
-.power .bars button{padding:0 3px;font-size:10px;border-radius:3px;display:flex;height:40px;min-width:20px;align-items:center;justify-content:end;flex-direction:column}
-.bars i{background:#56dada;width:70%}.power .bars button.on i{background:#ffd080}
-.power .line select{max-width:43%}.power .line button{font-size:12px}
 .path-key{position:absolute;z-index:2;right:3%;top:14px;display:flex;align-items:center;gap:12px;padding:6px 10px;background:#091727ed;border:1px solid #34495e;border-radius:9px;font:12px Arial,sans-serif}
 .path-key b{color:#dee7f2}.path-key label,.path-key span{display:flex;align-items:center;gap:5px;color:#28f5ff}
 .path-key span{color:#ffad53}.path-key label:before,.path-key span:before{content:"";width:16px;height:3px;background:currentColor;box-shadow:0 0 7px currentColor;border-radius:2px}
@@ -67,10 +53,47 @@ main{bottom:157px}
 .kit-info{font-size:11px;color:#89ccdd;margin:4px 0 7px}
 @media(max-width:1040px){.kit span{display:none}.kit{margin:0;flex:1;max-width:260px}header{padding:0 10px;gap:5px;font-size:0}header button{font-size:12px;padding:7px}}
 @media(max-width:740px){
- header{height:82px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:5px 9px;grid-template-rows:35px 32px}
+ header{height:82px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:5px 9px;grid-template-rows:35px 32px}
  header b{display:none}.kit{grid-column:1/-1;max-width:none}.kit select{flex:1;font-size:12px;padding:5px}.kit span{display:block}
  header button,header button:first-of-type{font-size:11px;padding:6px 2px;margin:0}
  aside{top:85px}aside .kit-info{display:none}main:not(.testing){top:128px}main.testing{top:82px}
 }
 @media(max-height:550px) and (max-width:740px){.board,.bench{top:82px}main:not(.testing){top:82px}aside{display:none}}
 @media(max-width:1040px){.brand-title{display:none}}
+
+.bench[hidden]{display:none}
+.bench button.programLink{flex:none;color:#68f3dc;background:#103c46;border-color:#267780;padding:6px 10px;white-space:nowrap}
+.bench button.programLink:hover{background:#175661}
+.bench .programLink:after{content:" →"}
+@media(max-width:355px){.bench button.programLink{padding:5px}.bench .programLink:after{content:""}}
+
+main button.traceToggle{display:block;transform:none;top:12px;right:3%;z-index:3;white-space:nowrap;font-size:12px;padding:7px 10px;background:#101f2e}
+main button.traceToggle.on{background:#113d47;color:#74eee0;border-color:#30817e}
+main button.traceToggle:before,main button.traceToggle:after{display:none}
+.bench pre,.bench [role=alert]{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:931px) and (min-height:621px){.path-key{top:52px}}
+@media(max-width:740px){main button.traceToggle{top:5px;padding:5px 8px;font-size:11px}}
+.bench .selection{margin:5px 0 7px}
+.bench .selection strong{margin-right:auto}
+.bench .selection button{flex:none;padding:5px 8px;font-size:11px}
+.checklist{border:1px solid #293e52;border-radius:8px;overflow:hidden}
+.checkrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,13%) 42px;align-items:center;min-height:32px;border-bottom:1px solid #223448;font:11px/1.4 Consolas,monospace;text-align:center;color:#94aabd}
+.checkrow:last-child{border:none}
+.checkrow>div:first-child{display:flex;align-items:center;padding-left:6px;text-align:left}
+.checkrow input{flex:none;width:14px;height:14px;margin:0 6px 0 0;accent-color:#44d9da;cursor:pointer}
+.checkrow button{white-space:normal;background:none;border:none;padding:6px 0;text-align:left;font-size:12px;color:#e0ecf6}
+.checkrow.current{background:#164054;box-shadow:inset 3px 0 #52e5dc}
+.checkrow.current button,.checkrow button:hover{color:#5ae7e7}
+.checkrow.skipped:not(.current){opacity:.65}
+.checkrow.headings{background:#1b3044;font-size:11px;min-height:27px}
+.bench button:disabled{opacity:.45;cursor:default}
+@media(max-width:400px){.checkrow{font-size:10px}.checkrow button{font-size:11px}.checkrow.headings{font-size:10px}}
+
+.checkrow button[data-custom=true]:after{content:" *";color:#ffc66d}
+.bench .checkrow>div:not(:first-child){font-size:11px;letter-spacing:0}
+
+.checkrow .rowProgram{display:flex;justify-content:center;align-items:center;gap:2px;font-size:11px;color:#68e3dc;padding:7px 0;white-space:nowrap}
+.rowProgram span{color:inherit}
+.checkrow .rowProgram:hover{background:#205168}
+.checkrow.headings>div:first-child{white-space:nowrap}
+@media(max-width:380px){.checkrow{grid-template-columns:minmax(0,1fr) repeat(4,13%) 35px}.checkrow .rowProgram{font-size:10px}.checkrow input{margin-right:3px}}

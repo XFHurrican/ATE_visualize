@@ -7,7 +7,7 @@ function print(parent:T.Object3D,id:number,at:number[],size:number[],face:'top'|
                draw:(ctx:CanvasRenderingContext2D)=>void){
  const canvas=document.createElement('canvas')
  const [w,h]=size
- const scale=id===7?384:185
+ const scale=id===7?384:id===5||id===2?320:185
  canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale)
  const ctx=canvas.getContext('2d')!
  ctx.scale(scale,scale);ctx.translate(w/2,h/2)
@@ -38,6 +38,13 @@ function badge(c:CanvasRenderingContext2D,label:string,serial:string){
  for(let j=0;j<52;j++)c.fillRect(-.447+j*.017,.002,.004+((j*j+3*j)%7)*.0016,.073)
  type(c,serial,0,.118,.055)
 }
+function via(c:CanvasRenderingContext2D,x:number,y:number,r=.017){
+ c.save()
+ for(const [radius,color] of [[r,'#d0ab58'],[r*.54,'#071a1b']] as const){
+   c.fillStyle=color;c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill()
+ }
+ c.restore()
+}
 export function markings(parent:T.Object3D,id:number,kit:Kit){
  if(id===0){
    print(parent,id,[-8.315,2,1.46],[1.9,5.8],'front',c=>{
@@ -64,10 +71,25 @@ export function markings(parent:T.Object3D,id:number,kit:Kit){
        for(let i=0;i<10;i++)for(let j=0;j<6;j++){
          const x=-2.21+i*.49,y=.97-j*.39
          if((j===2||j===3)&&i>0&&i<4||i>=4&&i<=5&&j>0&&j<5)continue
+         c.save()
+         c.strokeStyle='#73bd89';c.lineWidth=.009
+         for(const side of [-1,1])for(let k=0;k<6;k++){
+           const u=x+.116-k*.045,v=y+side*.17
+           c.beginPath();c.moveTo(u,y+side*.117);c.lineTo(u,v-.018*side)
+           c.lineTo(u+.018,v);c.stroke()
+           if((k+j)%2===0)via(c,u+.018,v,.012)
+         }
+         c.restore()
          c.strokeRect(x-.173,y-.15,.346,.3)
+         c.fillRect(x-.17,y-.144,.024,.024)
          type(c,'U'+(100+i*6+j),x+.101,y-.178,.043)
        }
-       for(let j=0;j<12;j++)type(c,'CH'+(j+1),-.117,.69-j*.116,.055)
+       for(let j=0;j<12;j++){
+         const y=.69-j*.116
+         type(c,'CH'+(j+1),-.117,y,.055)
+         via(c,-.39,y)
+       }
+       type(c,'PE  /  12 CH',.005,-.654,.06)
      }else for(let j=0;j<4;j++){
        c.strokeRect(-2.42,.47-j*.54,4.84,.51)
        type(c,'DPS '+(j+1),-.89,.582-j*.54,.07)
@@ -79,8 +101,22 @@ export function markings(parent:T.Object3D,id:number,kit:Kit){
    print(parent,id,[0,4.023,0],[6,5.18],'top',c=>{
      c.globalAlpha=.82
      c.strokeRect(-2.84,-2.55,5.68,5.1)
-     type(c,'LB-'+kit+'    REV.01',0,0,.083)
-     sites.forEach(({x,z,s},i)=>{
+     type(c,'LB-'+kit+'    REV.02',0,0,.083)
+     sites.forEach(({x,z,s,nets},i)=>{
+       c.save()
+       c.lineJoin='round';c.lineCap='round'
+       for(const [name,path] of Object.entries(nets)){
+         c.beginPath()
+         for(const [u,v] of path)c.lineTo(u,v)
+         c.lineWidth=name==='VCC'||name==='GND'?.106:.074
+         c.strokeStyle='#092b20';c.stroke()
+         c.lineWidth-=.018;c.strokeStyle='#55a26d';c.stroke()
+         const [u,v]=path[0]
+         type(c,name,u,v+s*.116,.061)
+       }
+       for(let j=0;j<14;j++)via(c,x+(j-6.5)*.145,s*.196,.021)
+       for(let j=0;j<11;j++)via(c,Math.sign(x)*2.704,s*(.48+j*.152),.019)
+       c.restore()
        c.save();c.translate(x,z)
        c.strokeRect(-hx-.025,-hz-.025,2*hx+.05,2*hz+.05)
        type(c,'S'+(i+1),s*.39,-s*.822,.146)
