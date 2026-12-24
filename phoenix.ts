@@ -2,15 +2,15 @@ import {interpret,type Value} from './phoenix-python'
 import {signatures} from './phoenix.json'
 
 const limits=new Map<string,[number,number,string]>([
- ['EVEN_PIN',[-1,-0.2,'V']],['ODD_PIN',[-1,-0.2,'V']],
- ['ICC_VDD50_Limit',[1,5,'mA']],['ICC_VIN',[1,8,'mA']],
- ['VDD50_Limit',[4.5,6.5,'V']],['VDD15_Limit',[1.35,1.75,'V']],
- ['PB0_freq',[0.4,1.6,'MHz']],['PB0_freq2',[3.4,10,'MHz']],['ADC_offset',[0,32,'code']]
+ ['PIN_GROUP_A',[-0.95,-0.25,'V']],['PIN_GROUP_B',[-0.95,-0.25,'V']],
+ ['DEMO_ICC_MAIN',[1.2,4.8,'mA']],['DEMO_ICC_INPUT',[1.2,7.5,'mA']],
+ ['PWR_MAIN_Limit',[4.6,5.7,'V']],['PWR_AUX_Limit',[1.4,1.65,'V']],
+ ['DEMO_FREQ_LOW',[0.8,1.5,'MHz']],['DEMO_FREQ_HIGH',[4,9,'MHz']],['DEMO_ADC_CODE',[0,36,'code']]
 ])
-const patterns=['mode_flash_bistX','mode_other','mode_rchtrim00','mode_rchtrim11','adjmode','ADC_ENTER','ADC']
+const patterns=['demo_prepare','demo_ready','demo_freq00','demo_freq11','demo_adc_prepare','demo_adc_enter','ADC']
 for(const p of patterns)limits.set(p,[1,1,'bool'])
-const groups=new Map([['EVEN_PIN',['PC0','PB0']],['ODD_PIN',['PC1','PD3']],['MODE_PIN',['PB0','PB4']],['ALL_PIN',['PC0','PB0','PC1','PD3','PB4']]])
-const powers=['VDD50','VIN','VDD15']
+const groups=new Map([['PIN_GROUP_A',['CAPTURE_D','FREQ_D']],['PIN_GROUP_B',['STIM_D','ENABLE_D']],['DIGITAL_FREQ',['FREQ_D','CTRL_D']],['DIGITAL_ALL',['CAPTURE_D','FREQ_D','STIM_D','ENABLE_D','CTRL_D']]])
+const powers=['PWR_MAIN','PWR_IN','PWR_AUX']
 const defs=new Map(signatures.map(([sig])=>[sig.split('(')[0],sig.split('(')[1].split(')')[0].split(', ').filter(Boolean)]))
 type Check={name:string,pin:string,value:string,range:string,pass:boolean}
 const display=(x:number)=>String(+x.toPrecision(6))
@@ -102,7 +102,7 @@ export function simulate(code:string,ids:number[]){
     requireValue(typeof on==='boolean','on 需要 True 或 False')
     if(!on&&r.failed&&!pins.some(p=>connected.has(p)))continue
     for(const p of pins){
-     requireValue((name==='relay.power'?powers:name==='relay.cbit'?['UR_4']:groups.get('ALL_PIN')!).includes(p),'未知通道 '+p)
+     requireValue((name==='relay.power'?powers:name==='relay.cbit'?['RELAY_DEMO']:groups.get('DIGITAL_ALL')!).includes(p),'未知通道 '+p)
      if(on)connected.add(p)
      else{connected.delete(p);volts.delete(p);r.drive.delete(p);r.clamped.delete(p)}
     }
@@ -113,9 +113,9 @@ export function simulate(code:string,ids:number[]){
    }else if(name==='digital.run'){
     requireValue(patterns.includes(key),'未知向量 '+key)
     const adc=patterns.indexOf(key)>=4
-    requireValue(adc?connected.has('PC0')&&volts.has('PC1'):connected.has('PB0')&&r.config.has('digital.timing'),'缺少引脚、激励或时序配置')
-    const previous=new Map([['ADC','ADC_ENTER'],['ADC_ENTER','adjmode'],['mode_other','mode_flash_bistX'],['mode_rchtrim00','mode_other']])
-    const ok=(volts.get('VDD50')??0)>=3&&(!previous.has(key)||previous.get(key)===r.pattern)&&(adc||(volts.get('VDD15')??0)>=1.35)
+    requireValue(adc?connected.has('CAPTURE_D')&&volts.has('STIM_D'):connected.has('FREQ_D')&&r.config.has('digital.timing'),'缺少引脚、激励或时序配置')
+    const previous=new Map([['ADC','demo_adc_enter'],['demo_adc_enter','demo_adc_prepare'],['demo_ready','demo_prepare'],['demo_freq00','demo_ready']])
+    const ok=(volts.get('PWR_MAIN')??0)>=3&&(!previous.has(key)||previous.get(key)===r.pattern)&&(adc||(volts.get('PWR_AUX')??0)>=1.35)
     r.pattern=key;output.set(id,ok);units.set(output,'bool');r.log.push(logLabel+' '+(ok?'PASS':'FAIL'))
    }else if(name==='digital.decode'){
     const p=kw.get('pin')
@@ -128,7 +128,7 @@ export function simulate(code:string,ids:number[]){
     requireValue(connected.has(p),'请先接通 '+p)
     const power=powers.includes(p)
     requireValue(power===(name.startsWith('dps.')||name.startsWith('dcvi.')),'通道类型不匹配 '+p)
-    const resistance=p==='VIN'?[1875,1500,1250,750][k]:[1562.5,980,1250,2000][k]
+    const resistance=p==='PWR_IN'?[1875,1500,1250,750][k]:[1562.5,980,1250,2000][k]
     function bound(x:number){
      const [lo,hi]=clamp as number[]
      const y=Math.min(hi,Math.max(lo,x))
@@ -149,14 +149,14 @@ export function simulate(code:string,ids:number[]){
       else record(p,volts.get(p)!,'V')
       break
      case 'dcvi.fimv':{
-      const vin=volts.get('VIN')
-      requireValue(vin!==undefined&&p!=='VIN','需要 VIN 供电及输出通道')
-      const nominal=(p==='VDD50'?[5.02,5.1,4.2,5]:[1.5,1.31,1.48,1.55])[k]
+      const vin=volts.get('PWR_IN')
+      requireValue(vin!==undefined&&p!=='PWR_IN','需要 PWR_IN 供电及输出通道')
+      const nominal=(p==='PWR_MAIN'?[5.02,5.1,4.2,5]:[1.5,1.31,1.48,1.55])[k]
       const v=bound(Math.min(nominal,Math.max(0,vin-0.3))+Number(kw.get('force_a'))*10)
       volts.set(p,v);record(p,v,'V');break
      }
      case 'ppmu.fimv':case 'ppmu.fnmv':{
-      const ohms=p==='PC0'&&k===1?1000:p==='PD3'&&k===2?12000:6100+100*k+(p==='PB0'?200:0)
+      const ohms=p==='CAPTURE_D'&&k===1?1000:p==='ENABLE_D'&&k===2?12000:6100+100*k+(p==='FREQ_D'?200:0)
       const v=bound(name==='ppmu.fimv'?Number(kw.get('force_a'))*ohms:volts.get(p)??0)
       volts.set(p,v);record(p,v,'V');break
      }
@@ -166,7 +166,7 @@ export function simulate(code:string,ids:number[]){
       r.drive.set(p,state);r.log.push(logLabel+' '+state);break
      }
      case 'counter.frequency':{
-      requireValue(p==='PB0'&&r.drive.get(p)==='hiz'&&r.pattern.startsWith('mode_rchtrim'),'PB0 需要高阻与 trim 向量')
+      requireValue(p==='FREQ_D'&&r.drive.get(p)==='hiz'&&r.pattern.startsWith('demo_freq'),'FREQ_D 需要高阻与 trim 向量')
       requireValue(kw.get('edge')==='rise'&&kw.get('source')==='VOL','请使用 rise 和 VOL')
       const gate=num('gate_ms',0,10000)/1000
       requireValue(gate>0,'计数窗口过小')
@@ -174,8 +174,8 @@ export function simulate(code:string,ids:number[]){
       record(p,Math.round(hz*gate)/gate,'Hz');break
      }
      case 'digital.capture':{
-      requireValue(r.pattern==='ADC'&&p==='PC0','需要 ADC 向量和 PC0')
-      const x=Math.min(1023,Math.round((volts.get('PC1')??0)*1023/5)+[12,28,41,9][k])
+      requireValue(r.pattern==='ADC'&&p==='CAPTURE_D','需要 ADC 向量和 CAPTURE_D')
+      const x=Math.min(1023,Math.round((volts.get('STIM_D')??0)*1023/5)+[12,28,41,9][k])
       record(p,Array.from({length:10},(_,j)=>(x>>j)&1),'bits');break
      }
      default:throw Error('不支持 '+name)
@@ -188,9 +188,9 @@ export function simulate(code:string,ids:number[]){
  return rows.map(({id,checks,log,failed,error})=>({id,checks,log,failed,error}))
 }
 const resources=new Map([
- ['digital.dc',['RCH_TEST_0V_3P6V_1V_2P3V','ICC_TEST_0V_5V_1P5V_3P5V','OPENSHORT_TEST_0V_0V_0V_0V']],
- ['digital.level',['ALL_PIN_lvl_unload','openshort_lvl_ALL_PIN','MODE_PIN_PB0_PB4_RCH_lvl','rst_lvl']],
- ['digital.ac',['TIMING']],['digital.timing',['TS_ICC','TS1_MODE_PIN_PB0_PB4_1000ns_900ns']]
+ ['digital.dc',['DEMO_FREQ_DC','DEMO_ICC_DC','DEMO_OS_DC']],
+ ['digital.level',['DEMO_ICC_LEVEL','DEMO_OS_LEVEL','DEMO_FREQ_LEVEL','DEMO_RESET_LEVEL']],
+ ['digital.ac',['DEMO_AC']],['digital.timing',['DEMO_ICC_TIMING','DEMO_FREQ_TIMING']]
 ])
 
 

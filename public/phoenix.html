@@ -17,7 +17,7 @@ nav{max-height:95vh;overflow:auto}
 @media(max-width:760px){#four th:first-child{width:22%}#four th:nth-child(2){width:22%}}
 </style>
 <main><nav><b>芯片测试 / 四站</b><a href="#four">四站 API 手册</a><a href="#scripts">完整测试程序</a><hr><b>PHOENIX / 16 站</b>
-<a href="#intro">01　一次测量如何判定</a><a href="#api">02　查接口与 C++ 原名</a><a href="#os">03　开短路 · OS</a><a href="#icc">04　供电电流 · ICC</a><a href="#ldo">05　稳压输出 · LDO</a><a href="#rch">06　数字向量与测频</a><a href="#adc">07　ADC 捕获</a><a href="#limits">08　限值与异常</a><a href="#source">09　源码索引</a>
+<a href="#intro">01　一次测量如何判定</a><a href="#api">02　查接口与功能</a><a href="#os">03　开短路 · OS</a><a href="#icc">04　供电电流 · ICC</a><a href="#ldo">05　稳压输出 · LDO</a><a href="#rch">06　数字向量与测频</a><a href="#adc">07　ADC 捕获</a><a href="#limits">08　限值与异常</a><a href="#source">09　教学说明</a>
 <hr><a href="index.html#lab-0">打开 16 站示例 ↗</a></nav>
 <div><section id="four">
 <header><b>ATE　/　4 SITE</b><h1>四站 Python API 手册</h1>17 个 ate 接口 · print 调试输出 · 10 个完整程序</header>
@@ -547,35 +547,35 @@ finally:
  }
  addEventListener('hashchange',reveal);reveal()
 }
-</script><header id="intro"><b>SC22601　/　CP1 + CP2　·　16 SITE</b><h1>ATE Python API 建议手册</h1>
-从引脚接通、施加激励到逐站判定。以定版程序中的 C++ 调用为依据，给出一套建议的 Python 写法。</header>
-<p>先接通 VDD50 并设为 5 V，测一次，再按站读取。简例省略数字配置。CP2 在 C++ 里把电流乘以 1000，按 mA 交给限值表。下面把单位写进接口名与参数，避免重复换算。</p>
-<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+</script><header id="intro"><b>ATE　/　16 SITE</b><h1>ATE Python API 建议手册</h1>
+从引脚接通、施加激励到逐站判定。以独立模拟场景演示 Python 风格的教学接口。</header>
+<p>先接通 PWR_MAIN 并设为 5 V，测一次，再按站读取。简例省略数字配置。示例测量值以 A 存储，乘以 1000 可换算为 mA。下面把单位写进接口名与参数，避免重复换算。</p>
+<pre>ate.relay.power("PWR_MAIN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_MAIN", force_v=5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-current = ate.dps.measure_i("VDD50", range_a=0.025,
+current = ate.dps.measure_i("PWR_MAIN", range_a=0.025,
                             samples=128, wait_ms=2)
 for site in ate.sites.active():
-    print(site, current[site]["VDD50"] * 1000, "mA")
+    print(site, current[site]["PWR_MAIN"] * 1000, "mA")
 
-verdict = ate.limits.apply("ICC_VDD50_Limit", current,
-                           unit="A", pin="VDD50")</pre><a href="index.html#lab-0" target="_blank">▶ 在测试程序中运行本例</a>
-<p>假设当前仅启用 Site 2 和 5。读数分别为 0.0032 A 和 0.0051 A，表内范围为 1～5 mA，则返回 <code>{2: True, 5: False}</code>。打印时的换算不改变原始数据。调用判定后，FailStop 可能改变下一步的活动站集合。</p>
+verdict = ate.limits.apply("DEMO_ICC_MAIN", current,
+                           unit="A", pin="PWR_MAIN")</pre><a href="index.html#lab-0" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设当前仅启用 Site 2 和 5。读数分别为 0.0032 A 和 0.0051 A，表内范围为 1.2～4.8 mA，则返回 <code>{2: True, 5: False}</code>。打印时的换算不改变原始数据。调用判定后，FailStop 可能改变下一步的活动站集合。</p>
 <aside>本页六个代码块均可在离线测试程序独立运行。模拟 16 站，默认启用前四站。采用确定性教学负载与故障样本，不驱动设备。每轮从空状态开始，结束自动释放全部站。真实上电、卸载及异常恢复须使用对应工程的完整流程。</aside>
 <section id="api"><h2>02　接口速查</h2>
 <p><code>pins</code> 接受工程定义的引脚、组名或逗号分隔列表。一次调用作用于全部活动站。下方签名省略统一前缀 <code>ate.</code>，星号之后须用参数名传值。没有标注返回值的命令返回 None。</p>
 <p><code>Readings</code> 表示 <code>dict[int, dict[str, float]]</code>，先按实际 Site ID，再按展开后的单个引脚取值。<code>BySite</code> 表示 <code>dict[int, bool]</code>。测量结果保留当次快照，禁止把站号当连续数组下标。需要当前站时，在循环中使用 site。</p>
 <p>电压用 V，电流用 A，时间用 ms，频率用 Hz。<code>range_a</code> 为正的请求量程，<code>clamp_a</code> 或 <code>clamp_v</code> 为有序的 (下钳位, 上钳位)。量程影响测量档位，钳位约束激励，限值决定合格与否。三者分别设置。samples 为正整数，wait_ms 非负，gate_ms 为正。实际支持档位需由板卡适配层确认。</p>
-<input type="search" aria-label="过滤接口" placeholder="查 Python 或 C++ 名称，例如 FIMV、PM128、判定"><p id="count"></p><div id="entries"></div></section>
+<input type="search" aria-label="过滤接口" placeholder="查 Python 接口，例如 FIMV、测量、判定"><p id="count"></p><div id="entries"></div></section>
 <section id="os"><h2>03　开短路 · PPMU 强制电流、测电压</h2>
-<p>CP2 的 1.OPENSHORT_TEST.cpp 把偶数脚和奇数脚分开。进入片段前，VDD50 已接通并设为 0 V，OS 的 DC、Level 和 UR_4 已配置。每组测完先回到 0 A，再断开该组。</p>
-<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=0, range_a=0.5,
+<p>本例按两组数字引脚分别执行开短路测试。进入片段前，PWR_MAIN 已接通并设为 0 V，OS 的 DC、Level 和 RELAY_DEMO 已配置。每组测完先回到 0 A，再断开该组。</p>
+<pre>ate.relay.power("PWR_MAIN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_MAIN", force_v=0, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.digital.dc("OPENSHORT_TEST_0V_0V_0V_0V", wait_ms=20)
-ate.digital.level("openshort_lvl_ALL_PIN", wait_ms=2)
-ate.relay.cbit("UR_4", on=True, wait_ms=4)
-for group in ("EVEN_PIN", "ODD_PIN"):
+ate.digital.dc("DEMO_OS_DC", wait_ms=20)
+ate.digital.level("DEMO_OS_LEVEL", wait_ms=2)
+ate.relay.cbit("RELAY_DEMO", on=True, wait_ms=4)
+for group in ("PIN_GROUP_A", "PIN_GROUP_B"):
     ate.relay.pin(group, on=True, wait_ms=2)
     try:
         v = ate.ppmu.fimv(group, force_a=-100e-6,
@@ -586,108 +586,108 @@ for group in ("EVEN_PIN", "ODD_PIN"):
         ate.ppmu.fimv(group, force_a=0, clamp_v=(-2, 2),
                       range_a=500e-6, samples=4, wait_ms=2)
         ate.relay.pin(group, on=False, wait_ms=2)
-ate.relay.cbit("UR_4", on=False, wait_ms=4)</pre><a href="index.html#lab-1" target="_blank">▶ 在测试程序中运行本例</a>
-<p>假设同一站两脚读到 −0.65 V 和 −0.10 V。第二脚超出 −1～−0.2 V，整站失败。保留失败脚名和读数，不能先求组平均。单凭越限还无法确定具体故障原因。完整流程还会恢复 rst_lvl、释放 UR_4 并断开电源继电器。</p>
+ate.relay.cbit("RELAY_DEMO", on=False, wait_ms=4)</pre><a href="index.html#lab-1" target="_blank">▶ 在测试程序中运行本例</a>
+<p>假设同一站两脚读到 −0.65 V 和 −0.10 V。第二脚超出 −0.95～−0.25 V，整站失败。保留失败脚名和读数，不能先求组平均。单凭越限还无法确定具体故障原因。完整流程还会恢复 DEMO_RESET_LEVEL、释放 RELAY_DEMO 并断开电源继电器。</p>
 </section>
 <section id="icc"><h2>04　ICC · 电源与数字条件</h2>
-<p>CP2 的 6.ICC_TEST.cpp 在电源继电器闭合后先设 0 V，接好数字引脚，再升到 5 V。以下片段展示 VDD50 支路，随后测量并判定两条支路。VIN 是另一条支路，使用不同量程和限值。</p>
-<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=0, range_a=0.5,
+<p>本例在电源继电器闭合后先设 0 V，接好数字引脚，再升到 5 V。以下片段展示 PWR_MAIN 支路，随后测量并判定两条支路。PWR_IN 是另一条支路，使用不同量程和限值。</p>
+<pre>ate.relay.power("PWR_MAIN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_MAIN", force_v=0, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=2)
-for pins in ("ALL_PIN", "PD3"):
+for pins in ("DIGITAL_ALL", "ENABLE_D"):
     ate.relay.pin(pins, on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+ate.dps.force_v("PWR_MAIN", force_v=5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.digital.dc("ICC_TEST_0V_5V_1P5V_3P5V", wait_ms=20)
-ate.digital.level("ALL_PIN_lvl_unload", wait_ms=20)
-ate.digital.ac("TIMING", wait_ms=3)
-ate.digital.timing("TS_ICC", wait_ms=2)
-ate.digital.drive("PD3", state="low")
+ate.digital.dc("DEMO_ICC_DC", wait_ms=20)
+ate.digital.level("DEMO_ICC_LEVEL", wait_ms=20)
+ate.digital.ac("DEMO_AC", wait_ms=3)
+ate.digital.timing("DEMO_ICC_TIMING", wait_ms=2)
+ate.digital.drive("ENABLE_D", state="low")
 ate.wait_ms(10)
-current = ate.dps.measure_i("VDD50", range_a=0.025,
+current = ate.dps.measure_i("PWR_MAIN", range_a=0.025,
                             samples=128, wait_ms=2)
 for site in ate.sites.active():
-    print(site, current[site]["VDD50"] * 1000, "mA")
+    print(site, current[site]["PWR_MAIN"] * 1000, "mA")
 
-verdict = ate.limits.apply("ICC_VDD50_Limit", current,
-                           unit="A", pin="VDD50")
+verdict = ate.limits.apply("DEMO_ICC_MAIN", current,
+                           unit="A", pin="PWR_MAIN")
 
-ate.relay.power("VIN", on=True, wait_ms=2)
-ate.dps.force_v("VIN", force_v=7.5, range_a=0.5,
+ate.relay.power("PWR_IN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_IN", force_v=7.5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-i = ate.dps.measure_i("VIN", range_a=0.0025,
+i = ate.dps.measure_i("PWR_IN", range_a=0.0025,
                       samples=128, wait_ms=2)
-ate.limits.apply("ICC_VIN", i, unit="A", pin="VIN")</pre><a href="index.html#lab-2" target="_blank">▶ 在测试程序中运行本例</a>
-<aside>源码核对项：CP2 的 MEAS_I_DPS_PM128 接收 iClampL/H，函数体只把量程、等待、采样等写入测量对象。建议 measure_i 不暴露这两个参数。PM128_SetIRange 中多个档位用严格小于判断，边界值可能进入下一档。日志应分别记录请求值和最终硬件档位。</aside></section>
+ate.limits.apply("DEMO_ICC_INPUT", i, unit="A", pin="PWR_IN")</pre><a href="index.html#lab-2" target="_blank">▶ 在测试程序中运行本例</a>
+<aside>教学接口将请求量程、钳位和测量限值分别记录。真实仪器的档位和边界行为必须另行验证。</aside></section>
 <section id="ldo"><h2>05　LDO · 电源通道测输出</h2>
-<p>CP2 的 7.LDO_TEST.cpp 已接入 VIN、VDD50 和 VDD15，给 VIN 施加 7.5 V 并完成引脚隔离和等待。用 DCVI 的零电流 FIMV 读取两路输出。零电流设定与断开继电器是两个操作。</p>
-<pre>ate.relay.power("VIN", on=True, wait_ms=2)
-ate.dps.force_v("VIN", force_v=7.5, range_a=0.5,
+<p>本例接入 PWR_IN、PWR_MAIN 和 PWR_AUX，给 PWR_IN 施加 7.5 V 并完成引脚隔离和等待。用 DCVI 的零电流 FIMV 读取两路输出。零电流设定与断开继电器是两个操作。</p>
+<pre>ate.relay.power("PWR_IN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_IN", force_v=7.5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.relay.power("VDD50,VDD15", on=True, wait_ms=5)
-for pin, delay in (("VDD50", 100), ("VDD15", 80)):
+ate.relay.power("PWR_MAIN,PWR_AUX", on=True, wait_ms=5)
+for pin, delay in (("PWR_MAIN", 100), ("PWR_AUX", 80)):
     v = ate.dcvi.fimv(pin, force_a=0, clamp_v=(-2, 6),
                       range_a=0.025, samples=32, wait_ms=delay)
     ate.limits.apply(pin + "_Limit", v, unit="V")
-    if pin == "VDD50":
+    if pin == "PWR_MAIN":
         ate.wait_ms(50)</pre><a href="index.html#lab-3" target="_blank">▶ 在测试程序中运行本例</a>
-<p>假设 VDD50 为 5.02 V、VDD15 为 1.31 V，前者通过，后者低于 1.35 V。源码给 VDD50 的上钳位是 6 V，表内上限却是 6.5 V。若仪器报告钳位，建议记录测量异常，不能仅凭读数在限内就认定通过。</p></section>
+<p>假设 PWR_MAIN 为 5.02 V、PWR_AUX 为 1.31 V，前者通过，后者低于 1.4 V。模拟测量钳位与判定上限是不同参数。若仪器报告钳位，建议记录测量异常，不能仅凭读数在限内就认定通过。</p></section>
 <section id="rch"><h2>06　RCH · 先检查向量，再测频</h2>
-<p>配置 RCH 的电平、时序、双电源和前置模式后，切换 trim 向量。PB0 置高阻，按 VOL 阈值统计上升沿。每次向量执行后立即读取该次结果。</p>
-<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=3.6, range_a=0.5,
+<p>配置 RCH 的电平、时序、双电源和前置模式后，切换 trim 向量。FREQ_D 置高阻，按 VOL 阈值统计上升沿。每次向量执行后立即读取该次结果。</p>
+<pre>ate.relay.power("PWR_MAIN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_MAIN", force_v=3.6, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.relay.power("VDD15", on=True, wait_ms=2)
-ate.dps.force_v("VDD15", force_v=1.5, range_a=0.5,
+ate.relay.power("PWR_AUX", on=True, wait_ms=2)
+ate.dps.force_v("PWR_AUX", force_v=1.5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.relay.pin("MODE_PIN", on=True, wait_ms=2)
-ate.digital.dc("RCH_TEST_0V_3P6V_1V_2P3V", wait_ms=3)
-ate.digital.level("MODE_PIN_PB0_PB4_RCH_lvl", wait_ms=3)
-ate.digital.ac("TIMING", wait_ms=3)
-ate.digital.timing("TS1_MODE_PIN_PB0_PB4_1000ns_900ns", wait_ms=3)
-for name in ("mode_flash_bistX", "mode_other"):
+ate.relay.pin("DIGITAL_FREQ", on=True, wait_ms=2)
+ate.digital.dc("DEMO_FREQ_DC", wait_ms=3)
+ate.digital.level("DEMO_FREQ_LEVEL", wait_ms=3)
+ate.digital.ac("DEMO_AC", wait_ms=3)
+ate.digital.timing("DEMO_FREQ_TIMING", wait_ms=3)
+for name in ("demo_prepare", "demo_ready"):
     status = ate.digital.run(name)
     ate.limits.apply(name, status, unit="bool")
-for pattern, test in (("mode_rchtrim00", "PB0_freq"),
-                      ("mode_rchtrim11", "PB0_freq2")):
+for pattern, test in (("demo_freq00", "DEMO_FREQ_LOW"),
+                      ("demo_freq11", "DEMO_FREQ_HIGH")):
     passed = ate.digital.run(pattern)
     ate.limits.apply(pattern, passed, unit="bool")
     if not ate.sites.active():
         break
-    if test == "PB0_freq":
-        ate.digital.drive("PB0", state="hiz")
-    f = ate.counter.frequency("PB0", gate_ms=1,
+    if test == "DEMO_FREQ_LOW":
+        ate.digital.drive("FREQ_D", state="hiz")
+    f = ate.counter.frequency("FREQ_D", gate_ms=1,
                               edge="rise", source="VOL")
     ate.limits.apply(test, f, unit="Hz")</pre><a href="index.html#lab-4" target="_blank">▶ 在测试程序中运行本例</a>
-<p>假设两次均为 1.2 MHz，第一次通过、第二次失败。CP2 表用 MHZ，原程序直接提交计数器结果。建议接口统一输出 Hz，适配时须先核实底层 GetResults() 的原始单位，避免重复缩放。</p></section>
+<p>假设两次均为 1.2 MHz，低频范围通过、高频范围失败。教学接口统一输出 Hz，并在限值判定时换算为 MHz；实际仪器的原始单位须另行核对。</p></section>
 <section id="adc"><h2>07　ADC · 捕获与站号</h2>
-<p>在 adjmode、ADC_ENTER 和捕获配置完成后，CP2 的 8.ADC_TEST.cpp 从 PC0 取数。建议统一成与模拟测量相同的索引顺序。</p>
-<pre>ate.relay.power("VDD50", on=True, wait_ms=2)
-ate.dps.force_v("VDD50", force_v=5, range_a=0.5,
+<p>在 demo_adc_prepare、demo_adc_enter 和捕获配置完成后，本例从指定数字引脚捕获数据。建议统一成与模拟测量相同的索引顺序。</p>
+<pre>ate.relay.power("PWR_MAIN", on=True, wait_ms=2)
+ate.dps.force_v("PWR_MAIN", force_v=5, range_a=0.5,
                 clamp_a=(-0.1, 0.1), wait_ms=5)
-ate.relay.pin("PC0,PC1", on=True, wait_ms=2)
-ate.ppmu.fv("PC1", force_v=0, clamp_a=(-0.05, 0.05),
+ate.relay.pin("CAPTURE_D,STIM_D", on=True, wait_ms=2)
+ate.ppmu.fv("STIM_D", force_v=0, clamp_a=(-0.05, 0.05),
             range_a=0.05, wait_ms=2)
-for name in ("adjmode", "ADC_ENTER"):
+for name in ("demo_adc_prepare", "demo_adc_enter"):
     status = ate.digital.run(name)
     ate.limits.apply(name, status, unit="bool")
 ok = ate.digital.run("ADC")
 ate.limits.apply("ADC", ok, unit="bool")
 if ate.sites.active():
-    bits = ate.digital.capture("PC0")
+    bits = ate.digital.capture("CAPTURE_D")
     for site in ate.sites.active():
-        print(site, bits[site]["PC0"])
-    offset = ate.digital.decode(bits, pin="PC0")
-    ate.limits.apply("ADC_offset", offset, unit="code")</pre><a href="index.html#lab-5" target="_blank">▶ 在测试程序中运行本例</a>
-<p>原始路径为 GetCaptureData → 按引脚索引 → Convert2Map → 按站号索引 → BitSequence2vector。建议 capture 返回按捕获顺序排列的 0/1 元组。练习模型使用 10 位、低位在前，零输入码按 ADC_offset 的 0～32 判定。空捕获不能当成 ADC 码 0。</p></section>
-<section id="limits"><h2>08　CP2 限值与异常</h2>
-<p>以下为 Default 限值对，含上下边界。判定键包括当前 Flow、Instance 和 TestName。列出的行均配置 FailStop。示例中的测量读数为教学假设。</p>
-<table><tr><th>表名 .ltf</th><th>TestName</th><th>范围</th></tr>
-<tr><td>OPENSHORT_TEST</td><td>EVEN_PIN / ODD_PIN</td><td>−1～−0.2 V</td></tr>
-<tr><td>ICC_TEST</td><td>ICC_VDD50_Limit / ICC_VIN</td><td>1～5 / 1～8 mA</td></tr>
-<tr><td>LDO_TEST</td><td>VDD50_Limit / VDD15_Limit</td><td>4.5～6.5 / 1.35～1.75 V</td></tr>
-<tr><td>RCH_TEST</td><td>mode_rchtrim00 / mode_rchtrim11</td><td>1（通过）</td></tr>
-<tr><td>RCH_TEST</td><td>PB0_freq / PB0_freq2</td><td>0.4～1.6 / 3.4～10 MHz</td></tr><tr><td>ADC_TEST</td><td>ADC_offset</td><td>0～32 code</td></tr></table>
+        print(site, bits[site]["CAPTURE_D"])
+    offset = ate.digital.decode(bits, pin="CAPTURE_D")
+    ate.limits.apply("DEMO_ADC_CODE", offset, unit="code")</pre><a href="index.html#lab-5" target="_blank">▶ 在测试程序中运行本例</a>
+<p>捕获数据先按站号和引脚索引。建议 capture 返回按捕获顺序排列的 0/1 元组。练习模型使用 10 位、低位在前，零输入码按 DEMO_ADC_CODE 的 0～36 判定。空捕获不能当成 ADC 码 0。</p></section>
+<section id="limits"><h2>08　模拟限值与异常</h2>
+<p>以下为人为设置的模拟限值，含上下边界，非产品规格或量产数据。示例失败站停止后续测试。</p>
+<table><tr><th>模拟测试项</th><th>TestName</th><th>范围</th></tr>
+<tr><td>DEMO_OS</td><td>PIN_GROUP_A / PIN_GROUP_B</td><td>−0.95～−0.25 V</td></tr>
+<tr><td>DEMO_ICC</td><td>DEMO_ICC_MAIN / DEMO_ICC_INPUT</td><td>1.2～4.8 / 1.2～7.5 mA</td></tr>
+<tr><td>DEMO_LDO</td><td>PWR_MAIN_Limit / PWR_AUX_Limit</td><td>4.6～5.7 / 1.4～1.65 V</td></tr>
+<tr><td>DEMO_FREQ</td><td>demo_freq00 / demo_freq11</td><td>1（通过）</td></tr>
+<tr><td>DEMO_FREQ</td><td>DEMO_FREQ_LOW / DEMO_FREQ_HIGH</td><td>0.8～1.5 / 4～9 MHz</td></tr><tr><td>DEMO_ADC</td><td>DEMO_ADC_CODE</td><td>0～36 code</td></tr></table>
 <h3>建议的异常约定</h3>
 <ul><li>ValueError 表示参数非法，如负量程、钳位颠倒、非有限数或单位不匹配。KeyError 表示引脚、资源或限值行缺失。下发前先校验。</li>
 <li>RuntimeError 表示通道未接通、驱动冲突、无有效读数或捕获失效。TimeoutError 表示向量或仪器超时。记录步骤、站号、引脚和原因，禁止以零补齐。</li>
@@ -695,36 +695,120 @@ if ate.sites.active():
 <h3>练习区支持范围</h3>
 <p>单个程序最多 16000 字符、400 行、600 次调用。支持示例中的赋值、元组、索引、数字与字符串、+、*、for、if / not、==、break、try / finally、print 及白名单调用。使用空格缩进，不支持导入、任意 Python、映射字面量或分站设压。force_v 练习仅支持标量。资源与向量限本页示例。板卡档位、等待、采样、数字时序仅作配置记录或校验，无真实延时、噪声或波形仿真。钳位时记录异常，量程不模拟自动换档。FailStop 后该站停止测量，仍执行释放操作。</p>
 <p>教学数据每四站重复。第 1 站为正常样本，第 2～4 站分别包含不同的电流、开短路、稳压、频偏或转换异常。示例文字中的假设读数仅用于解释判定。模拟源范围 0～10 V，电流量程 (0, 1.2] A，电压钳位 ±10 V，电流钳位 ±1.2 A，采样 1～4096，等待 0～10000 ms，计数窗口 (0, 10000] ms。</p>
-<section id="source"><h2>09　源码索引与适用版本</h2>
-<p>参考定版目录中 SC22601 HT CP1（20260204）解压工程与 NT CP2（2026-03-05）压缩包。筛选 usercode/usercode/src 下的 15 个 CP1 和 29 个 CP2 测试源文件，排除注释后整理常用调用。接口命名、返回容器、异常和自动单位转换均为 Python 设计建议。</p>
-<ul><li>CP1 的 1.OPENSHORT_TEST.cpp、2.ICC_TEST.cpp 及 FLASH 系列用于对照重复出现的激励、向量、判定流程。CP2 实例见各节文件名。</li>
-<li>CP2 的 usercode/usercode/cbb/SC22601_Global.cpp 用于核对参数顺序和量程，CCAEPhxSysAPI/src/cc_frequency_app.cpp 用于追踪测频返回路径。</li>
-<li>判定参考 CP2 的 OPENSHORT_TEST、ICC_TEST、LDO_TEST、RCH_TEST、ADC_TEST 同名 .ltf 文件。不同版本不可默认复用限值。</li></ul></section>
+<section id="source"><h2>09　教学说明</h2><p>所有示例使用独立的虚构引脚、资源名、故障样本和模拟限值，仅用于说明测试方法。接口不对应实际设备程序或产品规格，不可直接用于量产。</p></section>
 </div></main>
 <script>
 const rows=[
-["digital.decode(bits, *, pin) → Readings","教学扩展 · ADC_TEST.cpp 位权累加","按低位在前解码捕获位，返回无量纲码值 code。"],
-["sites.active() → tuple[int, ...]","TheSoft.Sites().Active().GetSites()","返回当前活动站快照。空元组表示没有可执行的站。"],
-["relay.pin(pins, *, on, wait_ms)","PIN_RELAY_ON / PIN_RELAY_OFF","数字引脚继电器。on 取 True 或 False，切换后等待。"],
-["relay.power(pins, *, on, wait_ms)","PM128PIN_RELAY_ON / PM128PIN_RELAY_OFF","电源路径继电器。接通后仍需配置源。"],
-["relay.cbit(name, *, on, wait_ms)","SET_CBIT_ON / SET_CBIT_OFF","切换负载板控制位，如 UR_4。"],
-["wait_ms(duration)","TheInst.Wait","额外等待非负毫秒数，不改变源设置。"],
-["dps.force_v(pins, *, force_v, range_a, clamp_a, wait_ms)","FORCE_V_DPS_PM128","电源恒压。force_v 为电压值，或按引脚、站号嵌套的电压映射。后者对应 C++ 重载，与读数索引顺序相反。"],
-["dps.measure_i(pins, *, range_a, samples, wait_ms) → Readings","MEAS_I_DPS_PM128","在已有激励下测电流，返回 A。"],
-["dps.measure_v(pins, *, samples, wait_ms) → Readings","MEAS_V_DPS_PM128","读取电源端电压，返回 V。"],
-["dcvi.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings","DCVI_FIMV_PM128","电源通道强制电流并测电压，返回 V。"],
-["ppmu.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings","PPMU_FIMV","引脚通道强制电流并测电压，返回 V。支持带符号电流。"],
-["ppmu.fv(pins, *, force_v, clamp_a, range_a, wait_ms)","PPMU_FV","给引脚施加电压，如 ADC 激励 PC1，不回读。"],
-["ppmu.fnmv(pins, *, clamp_v, samples, wait_ms) → Readings","PPMU_FNMV","不施加激励，测量引脚电压，返回 V。"],
-["digital.dc(name, *, wait_ms)","SET_DC","选用工程 DC 参数集。"],
-["digital.level(name, *, wait_ms)","SET_LEVELN","应用电平资源，包含引脚状态。"],
-["digital.ac(name, *, wait_ms)","SET_AC","选用 AC 参数集。"],
-["digital.timing(name, *, wait_ms)","SET_TIMING","应用命名时序资源。"],
-["digital.drive(pins, *, state)","TheInst.Digital().Level().Pins().ControlFixLevel","固定驱动状态，示例支持 low、hiz。"],
-["digital.run(pattern) → BySite","Pattern().Start / PatEng().GetPassFail","在已配置电平和时序后启动向量，等完成再返回各站布尔值。"],
-["digital.capture(pins) → dict[int, dict[str, tuple[int, ...]]]","PatEng().Pins().GetCaptureData / Convert2Map / BitSequence2vector","读取最近一次已配置捕获的向量数据，在启动下一向量前调用。"],
-["counter.frequency(pins, *, gate_ms, edge, source) → Readings","FrequencyCounter","固定计数窗口，返回 Hz。这里仅定义原例使用的 rise 上升沿和 VOL 阈值。"],
-["limits.apply(name, results, *, unit, pin=None) → BySite","TheSoft.Flow().TestLimit / SetTestName / SetJudgePin / SetForceType / SetResults / Apply","按已加载的限值表判定。results 接受 Readings 或 BySite。unit 取 A、V、Hz 、bool 或 code，自动转换到表单位，布尔值转 1 或 0。pin 指定单脚，否则逐脚判定后按站取逻辑与。"]
+[
+"digital.decode(bits, *, pin) → Readings",
+"模拟接口",
+"按低位在前解码捕获位，返回无量纲码值 code。"
+],
+[
+"sites.active() → tuple[int, ...]",
+"模拟接口",
+"返回当前活动站快照。空元组表示没有可执行的站。"
+],
+[
+"relay.pin(pins, *, on, wait_ms)",
+"模拟接口",
+"数字引脚继电器。on 取 True 或 False，切换后等待。"
+],
+[
+"relay.power(pins, *, on, wait_ms)",
+"模拟接口",
+"电源路径继电器。接通后仍需配置源。"
+],
+[
+"relay.cbit(name, *, on, wait_ms)",
+"模拟接口",
+"切换负载板控制位，如 RELAY_DEMO。"
+],
+[
+"wait_ms(duration)",
+"模拟接口",
+"额外等待非负毫秒数，不改变源设置。"
+],
+[
+"dps.force_v(pins, *, force_v, range_a, clamp_a, wait_ms)",
+"模拟接口",
+"电源恒压。force_v 为电压值，或按引脚、站号嵌套的电压映射。此扩展不在当前练习区执行。"
+],
+[
+"dps.measure_i(pins, *, range_a, samples, wait_ms) → Readings",
+"模拟接口",
+"在已有激励下测电流，返回 A。"
+],
+[
+"dps.measure_v(pins, *, samples, wait_ms) → Readings",
+"模拟接口",
+"读取电源端电压，返回 V。"
+],
+[
+"dcvi.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings",
+"模拟接口",
+"电源通道强制电流并测电压，返回 V。"
+],
+[
+"ppmu.fimv(pins, *, force_a, clamp_v, range_a, samples, wait_ms) → Readings",
+"模拟接口",
+"引脚通道强制电流并测电压，返回 V。支持带符号电流。"
+],
+[
+"ppmu.fv(pins, *, force_v, clamp_a, range_a, wait_ms)",
+"模拟接口",
+"给引脚施加电压，如 ADC 激励 STIM_D，不回读。"
+],
+[
+"ppmu.fnmv(pins, *, clamp_v, samples, wait_ms) → Readings",
+"模拟接口",
+"不施加激励，测量引脚电压，返回 V。"
+],
+[
+"digital.dc(name, *, wait_ms)",
+"模拟接口",
+"选用工程 DC 参数集。"
+],
+[
+"digital.level(name, *, wait_ms)",
+"模拟接口",
+"应用电平资源，包含引脚状态。"
+],
+[
+"digital.ac(name, *, wait_ms)",
+"模拟接口",
+"选用 AC 参数集。"
+],
+[
+"digital.timing(name, *, wait_ms)",
+"模拟接口",
+"应用命名时序资源。"
+],
+[
+"digital.drive(pins, *, state)",
+"模拟接口",
+"固定驱动状态，示例支持 low、hiz。"
+],
+[
+"digital.run(pattern) → BySite",
+"模拟接口",
+"在已配置电平和时序后启动向量，等完成再返回各站布尔值。"
+],
+[
+"digital.capture(pins) → dict[int, dict[str, tuple[int, ...]]]",
+"模拟接口",
+"读取最近一次已配置捕获的向量数据，在启动下一向量前调用。"
+],
+[
+"counter.frequency(pins, *, gate_ms, edge, source) → Readings",
+"模拟接口",
+"固定计数窗口，返回 Hz。本例使用的 rise 上升沿和 VOL 阈值。"
+],
+[
+"limits.apply(name, results, *, unit, pin=None) → BySite",
+"模拟接口",
+"按已加载的限值表判定。results 接受 Readings 或 BySite。unit 取 A、V、Hz 、bool 或 code，自动转换到表单位，布尔值转 1 或 0。pin 指定单脚，否则逐脚判定后按站取逻辑与。"
+]
 ]
 const input=document.querySelector('input[aria-label=过滤接口]'),list=document.querySelector('#entries')
 function filter(){
@@ -733,7 +817,7 @@ function filter(){
  list.replaceChildren()
  for(const [sig,src,note] of hits){
  const item=document.createElement('article')
- for(const [tag,value] of [['code','ate.'+sig],['small','C++　'+src],['div',note]]){
+ for(const [tag,value] of [['code','ate.'+sig],['small',src],['div',note]]){
  const el=document.createElement(tag);el.textContent=value;item.append(el)}
  list.append(item)}
 }

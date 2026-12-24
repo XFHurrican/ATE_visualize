@@ -169,8 +169,8 @@ for(const [j,src] of examplesFromPage.entries()){
   assert.equal(c.includes('已停测'),[[1],[1,2],[1,3],[1,2],[1,2],[2]][j].includes(k%4),c)
  }
  assert(cards[0].includes(['3.2 mA','-0.61 V','4 mA','5.02 V','6 MHz','12 code'][j]))
- if(j===1)assert(!cards[1].includes('ODD_PIN'))
- if(j===2)assert(!cards[1].includes('ICC_VIN'))
+ if(j===1)assert(!cards[1].includes('PIN_GROUP_B'))
+ if(j===2)assert(!cards[1].includes('DEMO_ICC_INPUT'))
  console.log(j,'16 sites OK')
 }
 await click('前 4 站')
@@ -181,14 +181,14 @@ await click('3')
 await runText(examplesFromPage[0].replace('force_v=5','force_v=2.5'))
 assert.equal(await p.locator('.ph article').count(),2)
 assert((await p.locator('.ph article').last().textContent()).includes('1.25 mA'))
-for(const bad of ['window.alert(1)','import os','ate.dps.measure_i("VIN", range_a=1, samples=1, wait_ms=0)',examplesFromPage[0].replace('unit="A"','unit="V"'),examplesFromPage[0].replace('samples=128','samples=0'),'for a in ate.sites.active():\n    for b in ate.sites.active():\n        print(x)']){
+for(const bad of ['window.alert(1)','import os','ate.dps.measure_i("PWR_IN", range_a=1, samples=1, wait_ms=0)',examplesFromPage[0].replace('unit="A"','unit="V"'),examplesFromPage[0].replace('samples=128','samples=0'),'for a in ate.sites.active():\n    for b in ate.sites.active():\n        print(x)']){
  await runText(bad)
  assert.equal(await p.locator('.ph article').filter({hasText:'ERROR'}).count(),2)
 }
-await runText(examplesFromPage[0].replace('current =', 'ate.dps.measure_v("VDD50", samples=1, wait_ms=0)\ncurrent ='))
-assert.equal(await p.locator('.ph article').filter({hasText:'VDD50 = 5 V'}).count(),2)
-await runText('ate.relay.pin("PC1", on=True, wait_ms=1)\nate.ppmu.fv("PC1", force_v=2, clamp_a=(-0.05, 0.05), range_a=0.05, wait_ms=1)\nate.ppmu.fnmv("PC1", clamp_v=(-3,3), samples=4, wait_ms=2)')
-assert.equal(await p.locator('.ph article').filter({hasText:'PC1 = 2 V'}).count(),2)
+await runText(examplesFromPage[0].replace('current =', 'ate.dps.measure_v("PWR_MAIN", samples=1, wait_ms=0)\ncurrent ='))
+assert.equal(await p.locator('.ph article').filter({hasText:'PWR_MAIN = 5 V'}).count(),2)
+await runText('ate.relay.pin("STIM_D", on=True, wait_ms=1)\nate.ppmu.fv("STIM_D", force_v=2, clamp_a=(-0.05, 0.05), range_a=0.05, wait_ms=1)\nate.ppmu.fnmv("STIM_D", clamp_v=(-3,3), samples=4, wait_ms=2)')
+assert.equal(await p.locator('.ph article').filter({hasText:'STIM_D = 2 V'}).count(),2)
 await click('返回四站程序')
 assert.equal(await chipCode.inputValue(),os)
 await click('返回芯片测试')
